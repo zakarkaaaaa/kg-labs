@@ -6,7 +6,7 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -22,7 +22,8 @@ body,
 body {
   margin: 0;
   font-family: var(--font-sans);
-  color: #f4f4f5;
-  background-color: #09090b;
+  color: #0f172a;
+  background-color: #f8fafc;
+  accent-color: #2563eb;
   -webkit-font-smoothing: antialiased;
 }

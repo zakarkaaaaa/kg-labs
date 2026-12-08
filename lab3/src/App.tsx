@@ -214,16 +214,12 @@ const App = () => {
       <footer className="footer">
         <div className="flex items-center gap-3">
           <span>Лабораторная работа №3 · Базовые растровые алгоритмы</span>
-          <span className="hidden sm:inline text-mist-500">·</span>
+          <span className="hidden sm:inline text-slate-300">·</span>
           <span className="hidden sm:inline">Денищич Захар, 4а</span>
         </div>
         <div className="flex items-center gap-3">
           <a href="./report.pdf" target="_blank" rel="noreferrer">
             report.pdf
-          </a>
-          <span className="text-mist-500">·</span>
-          <a href="https://github.com" target="_blank" rel="noreferrer">
-            исходники
           </a>
         </div>
       </footer>

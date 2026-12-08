@@ -28,8 +28,6 @@ export interface Scene {
   toggles: SceneToggles;
 }
 
-const BG = '#05070f';
-
 export const worldToScreen = (
   view: View,
   width: number,
@@ -77,7 +75,7 @@ const hexToRgba = (hex: string, alpha: number): string => {
 };
 
 const drawGrid = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
-  const { width, height, view, toggles, color } = scene;
+  const { width, height, view, toggles } = scene;
   const minorStep = niceStep(20 / view.scale);
   const majorStep = niceStep(92 / view.scale);
 
@@ -93,9 +91,9 @@ const drawGrid = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
     for (let i = Math.ceil(xMin / minorStep); i * minorStep <= xMax; i += 1) {
       const worldX = i * minorStep;
       if (Math.abs(worldX) < 1e-9) continue;
-      const { x } = worldToScreen(view, width, height, worldX, 0);
+      const x = Math.round(worldToScreen(view, width, height, worldX, 0).x) + 0.5;
       const isMajor = Math.abs(worldX / majorStep - Math.round(worldX / majorStep)) < 1e-6;
-      ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.07)';
+      ctx.strokeStyle = isMajor ? '#e2e8f0' : '#f1f5f9';
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, height);
@@ -104,9 +102,9 @@ const drawGrid = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
     for (let i = Math.ceil(yMin / minorStep); i * minorStep <= yMax; i += 1) {
       const worldY = i * minorStep;
       if (Math.abs(worldY) < 1e-9) continue;
-      const { y } = worldToScreen(view, width, height, 0, worldY);
+      const y = Math.round(worldToScreen(view, width, height, 0, worldY).y) + 0.5;
       const isMajor = Math.abs(worldY / majorStep - Math.round(worldY / majorStep)) < 1e-6;
-      ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.07)';
+      ctx.strokeStyle = isMajor ? '#e2e8f0' : '#f1f5f9';
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(width, y);
@@ -119,8 +117,8 @@ const drawGrid = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
   const axisX = Math.min(height, Math.max(0, origin.y));
   const axisY = Math.min(width, Math.max(0, origin.x));
 
-  ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
   ctx.moveTo(0, axisX);
   ctx.lineTo(width - 2, axisX);
@@ -130,21 +128,9 @@ const drawGrid = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
   ctx.lineTo(axisY, height);
   ctx.stroke();
 
-  // Подсветка осей (под подписями)
-  ctx.strokeStyle = hexToRgba(color, 0.16);
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(0, axisX);
-  ctx.lineTo(width, axisX);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(axisY, 0);
-  ctx.lineTo(axisY, height);
-  ctx.stroke();
-
   // Стрелки осей
   const arrow = (x: number, y: number, dx: number, dy: number): void => {
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+    ctx.fillStyle = '#475569';
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x - 9 * dx + 4 * dy, y - 9 * dy + 4 * dx);
@@ -155,14 +141,14 @@ const drawGrid = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
   if (axisX < height - 2) arrow(width - 2, axisX, 1, 0);
   if (axisY > 2) arrow(axisY, 0, 0, 1);
 
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
+  ctx.fillStyle = '#334155';
   ctx.font = '600 11px "JetBrains Mono Variable", monospace';
   if (axisX < height - 24) ctx.fillText('X', width - 18, axisX - 10);
   if (axisY > 18) ctx.fillText('Y', axisY + 10, 16);
 
   if (toggles.labels) {
     ctx.font = '10px "JetBrains Mono Variable", monospace';
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+    ctx.fillStyle = '#64748b';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const labelY = Math.min(height - 16, Math.max(12, axisX + 6));
@@ -186,11 +172,10 @@ const drawGrid = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
       ctx.fillText(formatTick(worldY, majorStep), labelX, y);
     }
 
-    // Подпись нуля
     if (origin.x > 14 && origin.x < width - 14 && origin.y > 10 && origin.y < height - 10) {
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.fillStyle = '#64748b';
       ctx.fillText('0', origin.x - 4, origin.y + 5);
     }
   }
@@ -199,11 +184,11 @@ const drawGrid = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
 };
 
 const drawIdeal = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
-  const { width, height, view, color, kind, line, circle } = scene;
+  const { width, height, view, kind, line, circle } = scene;
   ctx.save();
-  ctx.strokeStyle = hexToRgba(color, 0.42);
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
   ctx.lineWidth = 1.4;
-  ctx.setLineDash([5, 5]);
+  ctx.setLineDash([5, 4]);
   ctx.beginPath();
 
   if (kind === 'line') {
@@ -222,12 +207,12 @@ const drawIdeal = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
 const drawPixels = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
   const { width, height, view, result, revealed, color, toggles } = scene;
   const scale = view.scale;
-  const inset = Math.max(0.5, Math.min(scale * 0.1, 3.2));
-  const radius = Math.max(1.5, Math.min(scale * 0.22, 5));
+  const inset = Math.max(0.5, Math.min(scale * 0.08, 2.5));
+  const radius = Math.max(1, Math.min(scale * 0.14, 3));
 
   if (toggles.ghost) {
     const seen = new Set<string>();
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.055)';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
     for (const pixel of result.pixels) {
       const key = `${pixel.x};${pixel.y}`;
       if (seen.has(key)) continue;
@@ -259,40 +244,27 @@ const drawPixels = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
       const isCurrent = stepIndex === currentStep;
       const alpha = pixel.alpha;
 
-      if (isCurrent) {
-        ctx.fillStyle = hexToRgba(color, Math.min(1, 0.95 * alpha + 0.08));
-        ctx.beginPath();
-        ctx.roundRect(
-          point.x - scale / 2 + inset,
-          point.y - scale / 2 + inset,
-          scale - inset * 2,
-          scale - inset * 2,
-          radius,
-        );
-        ctx.fill();
-      } else {
-        ctx.fillStyle = hexToRgba(color, 0.9 * alpha);
-        ctx.beginPath();
-        ctx.roundRect(
-          point.x - scale / 2 + inset,
-          point.y - scale / 2 + inset,
-          scale - inset * 2,
-          scale - inset * 2,
-          radius,
-        );
-        ctx.fill();
-      }
+      ctx.fillStyle = hexToRgba(color, isCurrent ? Math.min(1, 0.95 * alpha + 0.05) : 0.85 * alpha);
+      ctx.beginPath();
+      ctx.roundRect(
+        point.x - scale / 2 + inset,
+        point.y - scale / 2 + inset,
+        scale - inset * 2,
+        scale - inset * 2,
+        radius,
+      );
+      ctx.fill();
 
-      if (isCurrent && scale > 16) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.lineWidth = 1.6;
+      if (isCurrent && scale > 14) {
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.75;
         ctx.beginPath();
         ctx.roundRect(
-          point.x - scale / 2 + inset - 1,
-          point.y - scale / 2 + inset - 1,
-          scale - inset * 2 + 2,
-          scale - inset * 2 + 2,
-          radius + 1,
+          point.x - scale / 2 + inset,
+          point.y - scale / 2 + inset,
+          scale - inset * 2,
+          scale - inset * 2,
+          radius,
         );
         ctx.stroke();
       }
@@ -313,34 +285,35 @@ const drawHandles = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
   }
 
   ctx.save();
-  ctx.font = '600 10px "JetBrains Mono Variable", monospace';
+  ctx.font = '600 10.5px "JetBrains Mono Variable", monospace';
   ctx.textBaseline = 'middle';
 
   for (const handle of handles) {
     const point = worldToScreen(view, width, height, handle.x, handle.y);
     ctx.beginPath();
-    ctx.arc(point.x, point.y, handle.strong ? 7 : 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = BG;
+    ctx.arc(point.x, point.y, handle.strong ? 6.5 : 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = hexToRgba(color, 0.95);
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.stroke();
+
     ctx.beginPath();
     ctx.arc(point.x, point.y, handle.strong ? 2.2 : 1.8, 0, Math.PI * 2);
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = '#0f172a';
     ctx.fill();
 
     const labelWidth = ctx.measureText(handle.label).width + 12;
     const boxX = Math.min(width - labelWidth - 6, Math.max(6, point.x + 12));
     const boxY = Math.max(6, point.y - 26);
-    ctx.fillStyle = 'rgba(8, 12, 24, 0.92)';
-    ctx.strokeStyle = hexToRgba(color, 0.32);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(boxX, boxY, labelWidth, 18, 5);
+    ctx.roundRect(boxX, boxY, labelWidth, 19, 4);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = hexToRgba(color, 0.95);
+    ctx.fillStyle = '#0f172a';
     ctx.textAlign = 'left';
     ctx.fillText(handle.label, boxX + 6, boxY + 9.5);
   }
@@ -353,7 +326,7 @@ const drawHover = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
   if (!hover) return;
   const point = worldToScreen(view, width, height, hover.x, hover.y);
   ctx.save();
-  ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+  ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 4]);
   ctx.beginPath();
@@ -368,7 +341,8 @@ const drawHover = (ctx: CanvasRenderingContext2D, scene: Scene): void => {
 export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const { width, height, dpr } = scene;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
 
   drawGrid(ctx, scene);
   if (scene.toggles.ideal) drawIdeal(ctx, scene);

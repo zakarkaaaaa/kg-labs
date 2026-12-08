@@ -57,6 +57,7 @@ export const CanvasStage = ({
   const dragRef = useRef<DragState | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
+
   const fitView = useCallback(() => {
     if (size.width < 40 || size.height < 40) return;
     const padding = 2.2;
@@ -199,7 +200,6 @@ export const CanvasStage = ({
     event.currentTarget.setPointerCapture(event.pointerId);
 
     if (mode !== 'pan' && Number.isFinite(world.x)) {
-      // Немедленно подхватываем точку под курсором, чтобы не было «прыжка».
       if (mode === 'p0') onLineChange({ ...line, x0: Math.round(world.x), y0: Math.round(world.y) });
       if (mode === 'p1') onLineChange({ ...line, x1: Math.round(world.x), y1: Math.round(world.y) });
       if (mode === 'center') onCircleChange({ ...circle, cx: Math.round(world.x), cy: Math.round(world.y) });
@@ -250,75 +250,72 @@ export const CanvasStage = ({
   const progress = result.steps.length > 0 ? Math.round((revealed / result.steps.length) * 100) : 0;
 
   return (
-    <div
-      ref={wrapRef}
-      className="stage"
-      style={{ ['--algo' as string]: meta.color }}
-      onDoubleClick={fitView}
-    >
-      <canvas
-        ref={canvasRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onPointerLeave={() => {
-          if (!dragRef.current) setHover(null);
-        }}
-        onContextMenu={(event) => event.preventDefault()}
-      />
-
-      <div className="stage-overlay">
-        <div className="overlay-row">
-          <div className="overlay-chip">
-            <span className="pixel-dot" />
-            <span className="font-semibold text-mist-100">{meta.name}</span>
-            <span className="dim mono text-[10px]">
-              шаг {revealed} / {result.steps.length}
-            </span>
-          </div>
-
-          <div className="overlay-controls">
-            <button type="button" className="icon-btn" title="Приблизить" onClick={() => zoomAt(1.35)}>
-              <ZoomInIcon />
-            </button>
-            <button type="button" className="icon-btn" title="Отдалить" onClick={() => zoomAt(1 / 1.35)}>
-              <ZoomOutIcon />
-            </button>
-            <button type="button" className="icon-btn" title="Вписать в экран" onClick={fitView}>
-              <FitIcon />
-            </button>
-          </div>
+    <div className="stage-card" style={{ ['--algo' as string]: meta.color }}>
+      <div className="stage-toolbar">
+        <div className="flex items-center gap-2.5">
+          <span className="pixel-dot" />
+          <span className="text-[13px] font-semibold text-slate-900">{meta.name}</span>
+          <span className="mono text-xs text-slate-500">
+            шаг {revealed} / {result.steps.length}
+          </span>
         </div>
 
-        <div className="overlay-row" style={{ alignItems: 'flex-end' }}>
-          <div className="overlay-meta">
-            <span className="meta-pill">
-              <span className="dim">пикселей</span> <strong>{uniquePixels}</strong>
-            </span>
-            <span className="meta-pill">
-              <span className="dim">1 ед.</span> <strong>{Math.round(view.scale)} px</strong>
-            </span>
-            {currentPixel && (
-              <span className="meta-pill">
-                <span className="dim">текущий</span>{' '}
-                <strong>
-                  ({currentPixel.x}; {currentPixel.y})
-                </strong>
-                {currentPixel.alpha < 0.999 && (
-                  <span className="dim">α {currentPixel.alpha.toFixed(2)}</span>
-                )}
-              </span>
-            )}
-            <span className="meta-pill">
-              <span className="dim">прогресс</span> <strong>{progress}%</strong>
-            </span>
-          </div>
-
-          <div className="meta-pill overlay-hint">
-            колесо — масштаб · перетаскивание — сдвиг · 2× клик — вписать
-          </div>
+        <div className="flex items-center gap-1.5">
+          <button type="button" className="icon-btn" title="Приблизить" onClick={() => zoomAt(1.35)}>
+            <ZoomInIcon />
+          </button>
+          <button type="button" className="icon-btn" title="Отдалить" onClick={() => zoomAt(1 / 1.35)}>
+            <ZoomOutIcon />
+          </button>
+          <button type="button" className="icon-btn" title="Вписать в экран" onClick={fitView}>
+            <FitIcon />
+          </button>
         </div>
+      </div>
+
+      <div ref={wrapRef} className="stage-canvas-wrap" onDoubleClick={fitView}>
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={() => {
+            if (!dragRef.current) setHover(null);
+          }}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+      </div>
+
+      <div className="stage-statusbar">
+        <div className="flex flex-wrap items-center gap-4">
+          <span>
+            пикселей: <strong>{uniquePixels}</strong>
+          </span>
+          <span>
+            1 ед. = <strong>{Math.round(view.scale)} px</strong>
+          </span>
+          {currentPixel && (
+            <span>
+              текущий:{' '}
+              <strong>
+                ({currentPixel.x}; {currentPixel.y})
+              </strong>
+              {currentPixel.alpha < 0.999 && ` α=${currentPixel.alpha.toFixed(2)}`}
+            </span>
+          )}
+          {hover && (
+            <span>
+              курсор: <strong>({hover.x}; {hover.y})</strong>
+            </span>
+          )}
+          <span>
+            прогресс: <strong>{progress}%</strong>
+          </span>
+        </div>
+        <span className="hidden xl:inline text-slate-400">
+          колесо — масштаб · перетаскивание — сдвиг · 2× клик — вписать
+        </span>
       </div>
     </div>
   );

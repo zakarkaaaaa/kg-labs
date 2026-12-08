@@ -1,6 +1,6 @@
 import type { CircleParams, LineParams } from '../core/types';
 import type { SceneToggles } from '../lib/draw';
-import { DiceIcon, Switch } from './ui';
+import { DiceIcon } from './ui';
 
 interface InspectorProps {
   kind: 'line' | 'circle';
@@ -33,15 +33,15 @@ export const Inspector = ({
   onTogglesChange,
   onRandom,
 }: InspectorProps) => {
-  const toggle = (key: keyof SceneToggles) => (value: boolean) =>
-    onTogglesChange({ ...toggles, [key]: value });
+  const toggle = (key: keyof SceneToggles) => (checked: boolean) =>
+    onTogglesChange({ ...toggles, [key]: checked });
 
   return (
     <aside className="panel inspector">
       <div className="flex items-center justify-between">
         <div>
-          <div className="eyebrow">Параметры</div>
-          <div className="text-[12.5px] text-mist-300 mt-0.5">
+          <div className="section-title">Параметры</div>
+          <div className="text-[13px] font-medium text-slate-900 mt-0.5">
             {kind === 'line' ? 'Отрезок' : 'Окружность'}
           </div>
         </div>
@@ -140,9 +140,9 @@ export const Inspector = ({
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1">
               <span className="field-label">Радиус R</span>
-              <span className="mono text-[12px] text-mist-200">{circle.r}</span>
+              <span className="mono text-xs font-medium text-slate-900">{circle.r}</span>
             </div>
             <input
               className="range"
@@ -150,7 +150,6 @@ export const Inspector = ({
               min={1}
               max={24}
               value={circle.r}
-              style={{ ['--progress' as string]: `${((circle.r - 1) / 23) * 100}%` }}
               onChange={(event) => onCircleChange({ ...circle, r: Number(event.target.value) })}
             />
           </div>
@@ -171,42 +170,58 @@ export const Inspector = ({
       )}
 
       <div className="section">
-        <div className="eyebrow">Отображение</div>
+        <div className="section-title">Отображение</div>
         <div>
-          <div className="toggle-row">
+          <label className="check-row">
             <div>
               <div className="toggle-label">Сетка</div>
               <div className="toggle-hint">линии через 1, 2, 5, 10 единиц</div>
             </div>
-            <Switch on={toggles.grid} onChange={toggle('grid')} label="Сетка" />
-          </div>
-          <div className="toggle-row">
+            <input
+              type="checkbox"
+              checked={toggles.grid}
+              onChange={(e) => toggle('grid')(e.target.checked)}
+            />
+          </label>
+          <label className="check-row">
             <div>
               <div className="toggle-label">Подписи осей</div>
               <div className="toggle-hint">числа у штрихов и имена X / Y</div>
             </div>
-            <Switch on={toggles.labels} onChange={toggle('labels')} label="Подписи" />
-          </div>
-          <div className="toggle-row">
+            <input
+              type="checkbox"
+              checked={toggles.labels}
+              onChange={(e) => toggle('labels')(e.target.checked)}
+            />
+          </label>
+          <label className="check-row">
             <div>
               <div className="toggle-label">Идеальная фигура</div>
               <div className="toggle-hint">пунктир — непрерывный прообраз</div>
             </div>
-            <Switch on={toggles.ideal} onChange={toggle('ideal')} label="Прообраз" />
-          </div>
-          <div className="toggle-row">
+            <input
+              type="checkbox"
+              checked={toggles.ideal}
+              onChange={(e) => toggle('ideal')(e.target.checked)}
+            />
+          </label>
+          <label className="check-row">
             <div>
               <div className="toggle-label">Призрак растра</div>
               <div className="toggle-hint">бледные клетки будущих пикселей</div>
             </div>
-            <Switch on={toggles.ghost} onChange={toggle('ghost')} label="Призрак" />
-          </div>
+            <input
+              type="checkbox"
+              checked={toggles.ghost}
+              onChange={(e) => toggle('ghost')(e.target.checked)}
+            />
+          </label>
         </div>
       </div>
 
       <div className="section">
-        <div className="callout" style={{ fontSize: 10.5 }}>
-          <b className="text-mist-200">Привязка к сетке.</b> Пиксель (x; y) — клетка [x−0,5; x+0,5) ×
+        <div className="callout text-[11.5px]">
+          <b className="text-slate-900">Привязка к сетке.</b> Пиксель (x; y) — клетка [x−0,5; x+0,5) ×
           [y−0,5; y+0,5) с центром в узле сетки; ось Y направлена вверх.
         </div>
       </div>

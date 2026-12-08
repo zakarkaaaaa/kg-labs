@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { fmtNum, rectToPolygon } from '../core/geometry.ts'
 import type {
   AlgorithmId,
-  ClipStep,
   Point,
   PolygonClipResult,
   Rect,
@@ -17,7 +16,6 @@ interface ClippingCanvasProps {
   segmentResults: SegmentClipResult[]
   polygonResult: PolygonClipResult | null
   selectedSegmentId: number | null
-  activeStep: ClipStep | null
   fitTrigger: number
 }
 
@@ -44,14 +42,14 @@ export function ClippingCanvas({
   segmentResults,
   polygonResult,
   selectedSegmentId,
-  activeStep,
   fitTrigger,
 }: ClippingCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [size, setSize] = useState({ width: 760, height: 520 })
+  const [size, setSize] = useState({ width: 760, height: 500 })
   const [view, setView] = useState<ViewState>({ centerX: 5, centerY: 5, scale: 36 })
   const [cursorWorld, setCursorWorld] = useState<Point | null>(null)
+  const hasFittedRef = useRef(false)
   const dragRef = useRef<{
     active: boolean
     startX: number
@@ -114,14 +112,25 @@ export function ClippingCanvas({
     [clipPolygon, isConvexClipper, isPolygonMode, polygonResult, rect, segmentResults]
   )
 
+  const autoFitRef = useRef(computeAutoFit)
+  autoFitRef.current = computeAutoFit
+
+  const resetView = useCallback(() => {
+    setView(autoFitRef.current(size.width, size.height))
+  }, [size.width, size.height])
+
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.max(300, Math.floor(entry.contentRect.width))
-        const h = Math.max(320, Math.floor(entry.contentRect.height))
+        const h = Math.max(340, Math.floor(entry.contentRect.height))
         setSize({ width: w, height: h })
+        if (!hasFittedRef.current) {
+          hasFittedRef.current = true
+          setView(autoFitRef.current(w, h))
+        }
       }
     })
     ro.observe(el)
@@ -129,8 +138,9 @@ export function ClippingCanvas({
   }, [])
 
   useEffect(() => {
-    setView(computeAutoFit(size.width, size.height))
-  }, [fitTrigger, computeAutoFit, size.width, size.height])
+    if (!hasFittedRef.current) return
+    setView(autoFitRef.current(size.width, size.height))
+  }, [fitTrigger, size.width, size.height])
 
   const toScreen = useCallback(
     (p: Point): Point => ({
@@ -148,6 +158,31 @@ export function ClippingCanvas({
     [size.width, size.height, view]
   )
 
+  // Non-passive wheel zoom so page scroll does not interfere
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const box = canvas.getBoundingClientRect()
+      const mx = e.clientX - box.left
+      const my = e.clientY - box.top
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15
+      setView((prev) => {
+        const worldX = prev.centerX + (mx - size.width / 2) / prev.scale
+        const worldY = prev.centerY - (my - size.height / 2) / prev.scale
+        const nextScale = Math.max(0.2, Math.min(prev.scale * factor, 300))
+        return {
+          centerX: worldX - (mx - size.width / 2) / nextScale,
+          centerY: worldY + (my - size.height / 2) / nextScale,
+          scale: nextScale,
+        }
+      })
+    }
+    canvas.addEventListener('wheel', onWheel, { passive: false })
+    return () => canvas.removeEventListener('wheel', onWheel)
+  }, [size.width, size.height])
+
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -160,8 +195,8 @@ export function ClippingCanvas({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, size.width, size.height)
 
-    // Background
-    ctx.fillStyle = '#09090b'
+    // White canvas background
+    ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, size.width, size.height)
 
     const topLeft = toWorld(0, 0)
@@ -175,10 +210,10 @@ export function ClippingCanvas({
 
     // Grid
     ctx.lineWidth = 1
-    ctx.strokeStyle = '#18181b'
+    ctx.strokeStyle = '#f1f5f9'
     const startX = Math.floor(minWX / step) * step
     for (let x = startX; x <= maxWX + step * 0.5; x += step) {
-      const sx = toScreen({ x, y: 0 }).x
+      const sx = Math.round(toScreen({ x, y: 0 }).x) + 0.5
       ctx.beginPath()
       ctx.moveTo(sx, 0)
       ctx.lineTo(sx, size.height)
@@ -186,7 +221,7 @@ export function ClippingCanvas({
     }
     const startY = Math.floor(minWY / step) * step
     for (let y = startY; y <= maxWY + step * 0.5; y += step) {
-      const sy = toScreen({ x: 0, y }).y
+      const sy = Math.round(toScreen({ x: 0, y }).y) + 0.5
       ctx.beginPath()
       ctx.moveTo(0, sy)
       ctx.lineTo(size.width, sy)
@@ -195,7 +230,7 @@ export function ClippingCanvas({
 
     // Axes
     const origin = toScreen({ x: 0, y: 0 })
-    ctx.strokeStyle = '#3f3f46'
+    ctx.strokeStyle = '#64748b'
     ctx.lineWidth = 1.25
 
     if (origin.y >= -20 && origin.y <= size.height + 20) {
@@ -204,30 +239,41 @@ export function ClippingCanvas({
       ctx.lineTo(size.width, origin.y)
       ctx.stroke()
       ctx.beginPath()
-      ctx.moveTo(size.width - 9, origin.y - 3.5)
+      ctx.moveTo(size.width - 9, origin.y - 4)
       ctx.lineTo(size.width - 2, origin.y)
-      ctx.lineTo(size.width - 9, origin.y + 3.5)
+      ctx.lineTo(size.width - 9, origin.y + 4)
       ctx.stroke()
+      ctx.font = '600 12px "Inter Variable", sans-serif'
+      ctx.fillStyle = '#334155'
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'bottom'
+      ctx.fillText('X', size.width - 8, Math.max(18, origin.y - 6))
     }
+
     if (origin.x >= -20 && origin.x <= size.width + 20) {
       ctx.beginPath()
       ctx.moveTo(origin.x, size.height)
       ctx.lineTo(origin.x, 0)
       ctx.stroke()
       ctx.beginPath()
-      ctx.moveTo(origin.x - 3.5, 9)
+      ctx.moveTo(origin.x - 4, 9)
       ctx.lineTo(origin.x, 2)
-      ctx.lineTo(origin.x + 3.5, 9)
+      ctx.lineTo(origin.x + 4, 9)
       ctx.stroke()
+      ctx.font = '600 12px "Inter Variable", sans-serif'
+      ctx.fillStyle = '#334155'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'top'
+      ctx.fillText('Y', Math.min(size.width - 16, origin.x + 7), 6)
     }
 
     // Axis ticks
     ctx.font = '11px "JetBrains Mono Variable", monospace'
-    ctx.fillStyle = '#71717a'
+    ctx.fillStyle = '#64748b'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
 
-    const clampedAxisY = Math.max(8, Math.min(size.height - 20, origin.y + 5))
+    const clampedAxisY = Math.max(8, Math.min(size.height - 18, origin.y + 5))
     for (let x = startX; x <= maxWX + step * 0.5; x += step) {
       if (Math.abs(x) < step * 1e-4) continue
       const sx = toScreen({ x, y: 0 }).x
@@ -237,15 +283,15 @@ export function ClippingCanvas({
 
     ctx.textAlign = 'right'
     ctx.textBaseline = 'middle'
-    const clampedAxisX = Math.max(34, Math.min(size.width - 8, origin.x - 6))
+    const clampedAxisX = Math.max(36, Math.min(size.width - 8, origin.x - 6))
     for (let y = startY; y <= maxWY + step * 0.5; y += step) {
       if (Math.abs(y) < step * 1e-4) continue
       const sy = toScreen({ x: 0, y }).y
-      if (sy < 16 || sy > size.height - 16) continue
+      if (sy < 18 || sy > size.height - 18) continue
       ctx.fillText(fmtNum(y, 2), clampedAxisX, sy)
     }
 
-    // 1. Clipper (light gray solid + subtle fill)
+    // 1. Clipper window / polygon (blue)
     const clipVerts = isConvexClipper ? clipPolygon : rectToPolygon(rect)
     if (clipVerts.length >= 3) {
       ctx.save()
@@ -256,15 +302,15 @@ export function ClippingCanvas({
         else ctx.lineTo(sp.x, sp.y)
       })
       ctx.closePath()
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.03)'
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.08)'
       ctx.fill()
-      ctx.strokeStyle = '#a1a1aa'
-      ctx.lineWidth = 1.5
+      ctx.strokeStyle = '#2563eb'
+      ctx.lineWidth = 2
       ctx.stroke()
       ctx.restore()
     }
 
-    // 2. Original & Clipped
+    // 2. Original & visible clipped shapes
     if (isPolygonMode && polygonResult) {
       if (polygonResult.original.length >= 3) {
         ctx.save()
@@ -275,35 +321,19 @@ export function ClippingCanvas({
           else ctx.lineTo(sp.x, sp.y)
         })
         ctx.closePath()
-        ctx.setLineDash([5, 4])
-        ctx.strokeStyle = '#52525b'
-        ctx.lineWidth = 1.5
+        ctx.setLineDash([6, 4])
+        ctx.strokeStyle = '#d97706'
+        ctx.lineWidth = 1.75
         ctx.stroke()
         ctx.restore()
 
         for (const p of polygonResult.original) {
           const sp = toScreen(p)
           ctx.beginPath()
-          ctx.arc(sp.x, sp.y, 2.5, 0, Math.PI * 2)
-          ctx.fillStyle = '#71717a'
+          ctx.arc(sp.x, sp.y, 3, 0, Math.PI * 2)
+          ctx.fillStyle = '#d97706'
           ctx.fill()
         }
-      }
-
-      if (activeStep?.intermediatePolygon && activeStep.intermediatePolygon.length >= 2) {
-        ctx.save()
-        ctx.beginPath()
-        activeStep.intermediatePolygon.forEach((p, i) => {
-          const sp = toScreen(p)
-          if (i === 0) ctx.moveTo(sp.x, sp.y)
-          else ctx.lineTo(sp.x, sp.y)
-        })
-        if (activeStep.intermediatePolygon.length >= 3) ctx.closePath()
-        ctx.strokeStyle = '#d4d4d8'
-        ctx.lineWidth = 1.75
-        ctx.setLineDash([3, 3])
-        ctx.stroke()
-        ctx.restore()
       }
 
       if (polygonResult.clipped.length >= 3) {
@@ -315,51 +345,46 @@ export function ClippingCanvas({
           else ctx.lineTo(sp.x, sp.y)
         })
         ctx.closePath()
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'
+        ctx.fillStyle = 'rgba(5, 150, 105, 0.2)'
         ctx.fill()
-        ctx.strokeStyle = '#ffffff'
+        ctx.strokeStyle = '#059669'
         ctx.lineWidth = 2.5
         ctx.stroke()
         ctx.restore()
 
         for (const p of polygonResult.clipped) {
           const sp = toScreen(p)
-          ctx.fillStyle = '#ffffff'
+          ctx.fillStyle = '#059669'
           ctx.fillRect(sp.x - 3, sp.y - 3, 6, 6)
         }
       }
     } else {
+      const placedLabels: Point[] = []
+
       for (const res of segmentResults) {
         const isSelected = selectedSegmentId === res.segmentId
         const s1 = toScreen(res.original.p1)
         const s2 = toScreen(res.original.p2)
 
-        // Original segment (dim dashed)
+        // Original segment (amber dashed)
         ctx.save()
         ctx.beginPath()
         ctx.moveTo(s1.x, s1.y)
         ctx.lineTo(s2.x, s2.y)
-        ctx.setLineDash([4, 4])
-        ctx.strokeStyle = isSelected ? '#71717a' : '#3f3f46'
-        ctx.lineWidth = isSelected ? 1.75 : 1.25
+        ctx.setLineDash([6, 4])
+        ctx.strokeStyle = isSelected ? '#b45309' : 'rgba(217, 119, 6, 0.7)'
+        ctx.lineWidth = isSelected ? 2.25 : 1.5
         ctx.stroke()
         ctx.restore()
 
         for (const sp of [s1, s2]) {
           ctx.beginPath()
-          ctx.arc(sp.x, sp.y, 2.5, 0, Math.PI * 2)
-          ctx.fillStyle = '#52525b'
+          ctx.arc(sp.x, sp.y, 2.8, 0, Math.PI * 2)
+          ctx.fillStyle = '#d97706'
           ctx.fill()
         }
 
-        const midS = { x: (s1.x + s2.x) / 2, y: (s1.y + s2.y) / 2 }
-        ctx.font = '10px "JetBrains Mono Variable", monospace'
-        ctx.fillStyle = isSelected ? '#e4e4e7' : '#71717a'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'bottom'
-        ctx.fillText(`#${res.segmentId}`, midS.x, midS.y - 5)
-
-        // Clipped visible part (pure white solid)
+        // Clipped visible part (emerald solid)
         if (res.clipped) {
           const c1 = toScreen(res.clipped[0])
           const c2 = toScreen(res.clipped[1])
@@ -367,39 +392,46 @@ export function ClippingCanvas({
           ctx.beginPath()
           ctx.moveTo(c1.x, c1.y)
           ctx.lineTo(c2.x, c2.y)
-          ctx.strokeStyle = '#ffffff'
-          ctx.lineWidth = isSelected ? 3.5 : 2.5
+          ctx.strokeStyle = '#059669'
+          ctx.lineWidth = isSelected ? 4 : 2.75
           ctx.stroke()
           ctx.restore()
 
           for (const cp of [c1, c2]) {
-            ctx.fillStyle = '#ffffff'
+            ctx.fillStyle = '#059669'
             ctx.fillRect(cp.x - 3, cp.y - 3, 6, 6)
           }
         }
-      }
 
-      if (activeStep?.highlightSegment) {
-        const a = toScreen(activeStep.highlightSegment[0])
-        const b = toScreen(activeStep.highlightSegment[1])
+        // Segment label placed near the start with collision avoidance
+        const dx = s2.x - s1.x
+        const dy = s2.y - s1.y
+        const len = Math.hypot(dx, dy) || 1
+        const nx = -dy / len
+        const ny = dx / len
+        const candidates = [0.18, 0.82, 0.35, 0.65, 0.5]
+        let labelPos = { x: s1.x + dx * 0.18 + nx * 10, y: s1.y + dy * 0.18 + ny * 10 }
+        for (const t of candidates) {
+          const px = s1.x + dx * t + nx * 10
+          const py = s1.y + dy * t + ny * 10
+          const collides = placedLabels.some((p) => Math.hypot(p.x - px, p.y - py) < 22)
+          if (!collides) {
+            labelPos = { x: px, y: py }
+            break
+          }
+        }
+        placedLabels.push(labelPos)
+
         ctx.save()
-        ctx.beginPath()
-        ctx.moveTo(a.x, a.y)
-        ctx.lineTo(b.x, b.y)
-        ctx.strokeStyle = '#e4e4e7'
-        ctx.lineWidth = 4
-        ctx.stroke()
+        ctx.font = '600 11px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.lineWidth = 3
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
+        ctx.strokeText(`#${res.segmentId}`, labelPos.x, labelPos.y)
+        ctx.fillStyle = isSelected ? '#0f172a' : '#475569'
+        ctx.fillText(`#${res.segmentId}`, labelPos.x, labelPos.y)
         ctx.restore()
-      }
-      if (activeStep?.highlightPoint) {
-        const hp = toScreen(activeStep.highlightPoint)
-        ctx.beginPath()
-        ctx.arc(hp.x, hp.y, 5, 0, Math.PI * 2)
-        ctx.fillStyle = '#ffffff'
-        ctx.fill()
-        ctx.strokeStyle = '#09090b'
-        ctx.lineWidth = 1.5
-        ctx.stroke()
       }
     }
   }, [
@@ -412,24 +444,15 @@ export function ClippingCanvas({
     segmentResults,
     polygonResult,
     selectedSegmentId,
-    activeStep,
     toScreen,
     toWorld,
   ])
 
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault()
-    const rectBox = e.currentTarget.getBoundingClientRect()
-    const mx = e.clientX - rectBox.left
-    const my = e.clientY - rectBox.top
-    const before = toWorld(mx, my)
-    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15
-    const nextScale = Math.max(0.2, Math.min(view.scale * factor, 300))
-    setView({
-      centerX: before.x - (mx - size.width / 2) / nextScale,
-      centerY: before.y + (my - size.height / 2) / nextScale,
-      scale: nextScale,
-    })
+  const zoomBy = (factor: number) => {
+    setView((prev) => ({
+      ...prev,
+      scale: Math.max(0.2, Math.min(prev.scale * factor, 300)),
+    }))
   }
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -463,45 +486,70 @@ export function ClippingCanvas({
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="relative h-[460px] w-full overflow-hidden rounded-sm border border-zinc-800 bg-[#09090b] lg:h-[540px]"
-    >
-      <canvas
-        ref={canvasRef}
-        onWheel={handleWheel}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={() => {
-          handleMouseUp()
-          setCursorWorld(null)
-        }}
-        className="block h-full w-full cursor-grab active:cursor-grabbing"
-      />
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-slate-700">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-3 rounded-[2px] border-2 border-blue-600 bg-blue-600/10" />
+            Отсекающее окно
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-amber-600" />
+            Исходные
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 bg-emerald-600" />
+            Видимые части
+          </span>
+        </div>
 
-      {/* Legend */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap gap-3 rounded-sm border border-zinc-800 bg-zinc-950/90 px-2.5 py-1 text-[11px] text-zinc-300">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 border border-zinc-400 bg-white/5" />
-          Отсекатель
-        </span>
-        <span className="flex items-center gap-1.5 text-zinc-400">
-          <span className="inline-block h-0.5 w-4 border-t border-dashed border-zinc-500" />
-          Исходные
-        </span>
-        <span className="flex items-center gap-1.5 text-white">
-          <span className="inline-block h-0.5 w-4 bg-white" />
-          Видимые
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="mr-2 hidden font-mono text-slate-500 sm:inline">
+            {cursorWorld
+              ? `x: ${fmtNum(cursorWorld.x, 2)}, y: ${fmtNum(cursorWorld.y, 2)}`
+              : 'Колесо — масштаб, перетаскивание — сдвиг'}
+          </span>
+          <button
+            type="button"
+            onClick={() => zoomBy(1.25)}
+            aria-label="Увеличить масштаб"
+            className="rounded border border-slate-300 bg-white px-2 py-1 font-mono text-slate-700 hover:bg-slate-100"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={() => zoomBy(1 / 1.25)}
+            aria-label="Уменьшить масштаб"
+            className="rounded border border-slate-300 bg-white px-2 py-1 font-mono text-slate-700 hover:bg-slate-100"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={resetView}
+            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-slate-700 hover:bg-slate-100"
+          >
+            Сбросить вид
+          </button>
+        </div>
       </div>
 
-      {/* Cursor HUD */}
-      {cursorWorld && (
-        <div className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-sm border border-zinc-800 bg-zinc-950/90 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-          {fmtNum(cursorWorld.x, 2)}, {fmtNum(cursorWorld.y, 2)}
-        </div>
-      )}
+      {/* Canvas */}
+      <div ref={containerRef} className="h-[460px] w-full lg:h-[520px]">
+        <canvas
+          ref={canvasRef}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={() => {
+            handleMouseUp()
+            setCursorWorld(null)
+          }}
+          className="block h-full w-full cursor-grab active:cursor-grabbing"
+        />
+      </div>
     </div>
   )
 }

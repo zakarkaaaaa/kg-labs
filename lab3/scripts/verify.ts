@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { rasterStepByStep, rasterDda, rasterBresenham } from '../src/core/line.ts';
 import { rasterCircleBresenham } from '../src/core/circle.ts';
-import { rasterWu } from '../src/core/wu.ts';
 import { generateSegments } from '../src/core/bench.ts';
 import type { LineParams, RasterResult } from '../src/core/types.ts';
 
@@ -107,24 +106,6 @@ for (let r = 1; r <= 50; r += 1) {
   }
   ok(set.size >= 8 * Math.floor(r / Math.SQRT2) - 8, `circle r=${r}: достаточно точек`);
   ok(set.size <= 8 * r, `circle r=${r}: не больше 8R точек`);
-}
-
-// Ву: сумма альф по столбцу равна 1, строки — соседние
-for (const line of lines.slice(0, 100)) {
-  const wu = rasterWu(line);
-  const columns = new Map<number, number>();
-  for (const pixel of wu.pixels) {
-    columns.set(pixel.x, (columns.get(pixel.x) ?? 0) + pixel.alpha);
-  }
-  const dx = Math.abs(line.x1 - line.x0);
-  const dy = Math.abs(line.y1 - line.y0);
-  if (dx >= dy) {
-    for (const sum of columns.values()) {
-      ok(Math.abs(sum - 1) < 0.03, `wu: сумма альф ${sum.toFixed(3)}`);
-    }
-    const y = new Set(wu.pixels.map((pixel) => pixel.y));
-    ok(y.size <= dy + 1, 'wu: строк не больше, чем нужно');
-  }
 }
 
 console.log(`Проверок пройдено: ${checks}`);

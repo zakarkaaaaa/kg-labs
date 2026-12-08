@@ -1,35 +1,17 @@
 import { useMemo, useState } from 'react'
 import { ClippingCanvas } from './components/ClippingCanvas.tsx'
-import { clipCohenSutherland } from './core/cohenSutherland.ts'
-import { clipCyrusBeck } from './core/cyrusBeck.ts'
 import { fmtPt, isConvexPolygon, rectToPolygon } from './core/geometry.ts'
-import { clipLiangBarsky } from './core/liangBarsky.ts'
 import { clipMidpoint } from './core/midpoint.ts'
 import { parseLab4Input } from './core/parser.ts'
 import { SCENE_PRESETS } from './core/presets.ts'
 import { clipSutherlandHodgman } from './core/sutherlandHodgman.ts'
 import type {
-  AlgorithmId,
-  ClipStep,
   Point,
   PolygonClipResult,
   SegmentClipResult,
 } from './core/types.ts'
 
-interface AlgorithmMeta {
-  id: AlgorithmId
-  part: 1 | 2
-  short: string
-  badge?: string
-}
-
-const ALGORITHMS: AlgorithmMeta[] = [
-  { id: 'midpoint', part: 1, short: 'Средняя точка', badge: 'В3' },
-  { id: 'cohen-sutherland', part: 1, short: 'Сазерленд-Коэн' },
-  { id: 'liang-barsky', part: 1, short: 'Лианг-Барски' },
-  { id: 'sutherland-hodgman', part: 2, short: 'Сазерленд-Ходжмен', badge: 'В3' },
-  { id: 'cyrus-beck', part: 2, short: 'Кирус-Бек' },
-]
+type VariantAlgorithm = 'midpoint' | 'sutherland-hodgman'
 
 function pointsToText(pts: Point[]): string {
   return pts.map((p) => `${p.x} ${p.y}`).join('\n')
@@ -51,9 +33,15 @@ const STATUS_LABEL: Record<'accepted' | 'clipped' | 'rejected', string> = {
   rejected: 'Отброшен',
 }
 
+const STATUS_CLASS: Record<'accepted' | 'clipped' | 'rejected', string> = {
+  accepted: 'text-emerald-700',
+  clipped: 'text-blue-700',
+  rejected: 'text-slate-400',
+}
+
 export default function App() {
   const initialPreset = SCENE_PRESETS[0]
-  const [algorithm, setAlgorithm] = useState<AlgorithmId>('midpoint')
+  const [algorithm, setAlgorithm] = useState<VariantAlgorithm>('midpoint')
   const [presetId, setPresetId] = useState<string>(initialPreset.id)
   const [inputText, setInputText] = useState<string>(initialPreset.inputText)
   const [subjectPolyText, setSubjectPolyText] = useState<string>(
@@ -64,8 +52,7 @@ export default function App() {
   )
   const [useRectClipper, setUseRectClipper] = useState<boolean>(false)
   const [midpointEps, setMidpointEps] = useState<number>(0.01)
-  const [selectedSegmentId, setSelectedSegmentId] = useState<number | null>(1)
-  const [activeStep, setActiveStep] = useState<ClipStep | null>(null)
+  const [selectedSegmentId, setSelectedSegmentId] = useState<number | null>(null)
   const [fitTrigger, setFitTrigger] = useState<number>(0)
 
   const parsed = useMemo(() => parseLab4Input(inputText), [inputText])
@@ -76,39 +63,28 @@ export default function App() {
     [convexClipPolygon]
   )
 
+  const isPolygonMode = algorithm === 'sutherland-hodgman'
+
   const activeClipPolygon = useMemo(
-    () => (useRectClipper ? rectToPolygon(parsed.rect) : convexClipPolygon),
-    [useRectClipper, parsed.rect, convexClipPolygon]
+    () => (isPolygonMode && useRectClipper ? rectToPolygon(parsed.rect) : convexClipPolygon),
+    [isPolygonMode, useRectClipper, parsed.rect, convexClipPolygon]
   )
 
   const segmentResults: SegmentClipResult[] = useMemo(() => {
-    if (algorithm === 'sutherland-hodgman') return []
-    return parsed.segments.map((seg) => {
-      switch (algorithm) {
-        case 'cohen-sutherland':
-          return clipCohenSutherland(seg, parsed.rect)
-        case 'liang-barsky':
-          return clipLiangBarsky(seg, parsed.rect)
-        case 'midpoint':
-          return clipMidpoint(seg, parsed.rect, midpointEps)
-        case 'cyrus-beck':
-          return clipCyrusBeck(seg, convexClipPolygon)
-      }
-    })
-  }, [algorithm, parsed.segments, parsed.rect, midpointEps, convexClipPolygon])
+    if (isPolygonMode) return []
+    return parsed.segments.map((seg) => clipMidpoint(seg, parsed.rect, midpointEps))
+  }, [isPolygonMode, parsed.segments, parsed.rect, midpointEps])
 
   const polygonResult: PolygonClipResult | null = useMemo(() => {
-    if (algorithm !== 'sutherland-hodgman') return null
+    if (!isPolygonMode) return null
     return clipSutherlandHodgman(subjectPolygon, activeClipPolygon)
-  }, [algorithm, subjectPolygon, activeClipPolygon])
+  }, [isPolygonMode, subjectPolygon, activeClipPolygon])
 
-  const selectedSegmentResult = useMemo(() => {
-    if (segmentResults.length === 0) return null
-    return (
-      segmentResults.find((r) => r.segmentId === selectedSegmentId) ??
-      segmentResults[0]
-    )
-  }, [segmentResults, selectedSegmentId])
+  const handleAlgorithmChange = (next: VariantAlgorithm) => {
+    setAlgorithm(next)
+    setSelectedSegmentId(null)
+    setFitTrigger((t) => t + 1)
+  }
 
   const handlePresetChange = (id: string) => {
     const found = SCENE_PRESETS.find((p) => p.id === id)
@@ -117,7 +93,7 @@ export default function App() {
     setInputText(found.inputText)
     setSubjectPolyText(pointsToText(found.subjectPolygon))
     setClipPolyText(pointsToText(found.clipPolygon))
-    setActiveStep(null)
+    setSelectedSegmentId(null)
     setFitTrigger((t) => t + 1)
   }
 
@@ -129,11 +105,12 @@ export default function App() {
       if (typeof reader.result === 'string') {
         setPresetId('custom')
         setInputText(reader.result)
-        setActiveStep(null)
+        setSelectedSegmentId(null)
         setFitTrigger((t) => t + 1)
       }
     }
     reader.readAsText(file)
+    e.target.value = ''
   }
 
   const handleDownloadSample = () => {
@@ -146,127 +123,92 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
-  const counts = useMemo(() => {
-    const c = { accepted: 0, clipped: 0, rejected: 0 }
-    for (const r of segmentResults) c[r.status]++
-    return c
-  }, [segmentResults])
-
-  const isPolygonMode = algorithm === 'sutherland-hodgman'
-  const needsConvexClipper =
-    algorithm === 'cyrus-beck' || (isPolygonMode && !useRectClipper)
-
   return (
-    <div className="min-h-screen bg-[#09090b] px-4 py-4 text-zinc-100 md:px-6">
-      <div className="mx-auto max-w-[1440px] space-y-4">
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="mx-auto max-w-[1360px] px-4 py-5 md:px-6">
         {/* Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
-          <div className="flex items-baseline gap-3">
-            <h1 className="text-base font-semibold tracking-tight text-white">
-              Лабораторная работа 4 — Отсечение
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h1 className="text-lg font-semibold text-slate-900">
+              Лабораторная работа 4 — Алгоритмы отсечения
             </h1>
-            <span className="border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-              Вариант 3
-            </span>
+            <p className="text-sm text-slate-500">
+              Вариант 3: алгоритм средней точки и отсечение выпуклого многоугольника
+            </p>
           </div>
           <a
             href="../"
-            className="border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs text-zinc-400 transition hover:border-zinc-600 hover:text-white"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
           >
             ← Все работы
           </a>
         </header>
 
-        {/* Algorithm Bar */}
-        <section className="grid gap-3 md:grid-cols-2">
-          <div className="border border-zinc-800 bg-zinc-950 p-2.5">
-            <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-              Часть 1 · Отрезки
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {ALGORITHMS.filter((a) => a.part === 1).map((a) => {
-                const active = a.id === algorithm
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => {
-                      setAlgorithm(a.id)
-                      setActiveStep(null)
-                    }}
-                    className={`flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition ${
-                      active
-                        ? 'border-white bg-white text-zinc-950'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
-                    }`}
-                  >
-                    <span>{a.short}</span>
-                    {a.badge && (
-                      <span
-                        className={`font-mono text-[10px] ${
-                          active ? 'text-zinc-600' : 'text-zinc-500'
-                        }`}
-                      >
-                        [{a.badge}]
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <div className="border border-zinc-800 bg-zinc-950 p-2.5">
-            <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-              Часть 2 · Выпуклый многоугольник
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {ALGORITHMS.filter((a) => a.part === 2).map((a) => {
-                const active = a.id === algorithm
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => {
-                      setAlgorithm(a.id)
-                      setActiveStep(null)
-                      setFitTrigger((t) => t + 1)
-                    }}
-                    className={`flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition ${
-                      active
-                        ? 'border-white bg-white text-zinc-950'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
-                    }`}
-                  >
-                    <span>{a.short}</span>
-                    {a.badge && (
-                      <span
-                        className={`font-mono text-[10px] ${
-                          active ? 'text-zinc-600' : 'text-zinc-500'
-                        }`}
-                      >
-                        [{a.badge}]
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* Main Grid */}
-        <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-          {/* Left Panel */}
-          <aside className="space-y-3 border border-zinc-800 bg-zinc-950 p-3">
+        {/* Main Layout */}
+        <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+          {/* Controls */}
+          <aside className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
             <div>
-              <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                Набор данных
+              <div className="mb-1.5 text-sm font-medium text-slate-700">Алгоритм</div>
+              <div className="grid gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleAlgorithmChange('midpoint')}
+                  className={`rounded-md border px-3 py-2 text-left text-sm transition ${
+                    !isPolygonMode
+                      ? 'border-blue-600 bg-blue-50 font-medium text-blue-900'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Часть 1 — Алгоритм средней точки
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAlgorithmChange('sutherland-hodgman')}
+                  className={`rounded-md border px-3 py-2 text-left text-sm transition ${
+                    isPolygonMode
+                      ? 'border-blue-600 bg-blue-50 font-medium text-blue-900'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Часть 2 — Сазерленд–Ходжмен
+                </button>
+              </div>
+            </div>
+
+            {!isPolygonMode && (
+              <div>
+                <div className="mb-1 flex items-center justify-between text-sm">
+                  <label htmlFor="eps-range" className="font-medium text-slate-700">
+                    Точность ε
+                  </label>
+                  <span className="font-mono text-slate-600">{midpointEps}</span>
+                </div>
+                <input
+                  id="eps-range"
+                  type="range"
+                  min={0.001}
+                  max={0.5}
+                  step={0.001}
+                  value={midpointEps}
+                  onChange={(e) => setMidpointEps(Number(e.target.value))}
+                  className="w-full"
+                />
+              </div>
+            )}
+
+            <div className="border-t border-slate-200 pt-4">
+              <label
+                htmlFor="preset-select"
+                className="mb-1.5 block text-sm font-medium text-slate-700"
+              >
+                Тестовый набор
               </label>
               <select
+                id="preset-select"
                 value={presetId}
                 onChange={(e) => handlePresetChange(e.target.value)}
-                className="w-full border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 outline-none focus:border-zinc-500"
+                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
               >
                 {SCENE_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -274,59 +216,49 @@ export default function App() {
                   </option>
                 ))}
                 {presetId === 'custom' && (
-                  <option value="custom">Пользовательский файл</option>
+                  <option value="custom">Пользовательские данные</option>
                 )}
               </select>
-            </div>
 
-            <div className="flex gap-1.5">
-              <label className="flex-1 cursor-pointer border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-center text-xs text-zinc-300 transition hover:border-zinc-600 hover:text-white">
-                Загрузить .txt
-                <input
-                  type="file"
-                  accept=".txt,.dat,.in"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={handleDownloadSample}
-                className="border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 transition hover:border-zinc-600 hover:text-white"
-              >
-                Скачать .txt
-              </button>
-            </div>
-
-            {algorithm === 'midpoint' && (
-              <div className="border border-zinc-800 bg-zinc-900/60 p-2.5">
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="text-zinc-400">Точность ε</span>
-                  <span className="font-mono text-zinc-100">{midpointEps}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.001}
-                  max={0.5}
-                  step={0.001}
-                  value={midpointEps}
-                  onChange={(e) => setMidpointEps(Number(e.target.value))}
-                  className="w-full accent-white"
-                />
+              <div className="mt-2 flex gap-2">
+                <label className="flex-1 cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-center text-sm text-slate-700 hover:bg-slate-100">
+                  Открыть .txt
+                  <input
+                    type="file"
+                    accept=".txt,.dat,.in"
+                    onChange={handleFileUpload}
+                    className="sr-only"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleDownloadSample}
+                  className="rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  Скачать .txt
+                </button>
               </div>
-            )}
+            </div>
 
             {!isPolygonMode ? (
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                    Входной файл
+                  <label
+                    htmlFor="input-text"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Входные данные
                   </label>
-                  <span className="font-mono text-[11px] text-zinc-500">
-                    {parsed.segments.length} отр.
+                  <span className="font-mono text-xs text-slate-500">
+                    отрезков: {parsed.segments.length}
                   </span>
                 </div>
+                <p className="mb-1.5 text-xs text-slate-500">
+                  Формат: число n, затем n строк «x1 y1 x2 y2», последняя строка — окно
+                  «Xmin Ymin Xmax Ymax».
+                </p>
                 <textarea
+                  id="input-text"
                   value={inputText}
                   onChange={(e) => {
                     setPresetId('custom')
@@ -334,10 +266,10 @@ export default function App() {
                   }}
                   rows={9}
                   spellCheck={false}
-                  className="w-full border border-zinc-800 bg-zinc-900 p-2.5 font-mono text-xs leading-relaxed text-zinc-200 outline-none focus:border-zinc-500"
+                  className="w-full rounded-md border border-slate-300 bg-slate-50 p-2.5 font-mono text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                 />
                 {parsed.warnings.length > 0 && (
-                  <div className="mt-2 border border-zinc-700 bg-zinc-900 p-2 text-xs text-zinc-300">
+                  <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
                     {parsed.warnings.map((w, i) => (
                       <div key={i}>{w}</div>
                     ))}
@@ -345,212 +277,147 @@ export default function App() {
                 )}
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                  <label
+                    htmlFor="subject-poly"
+                    className="mb-1 block text-sm font-medium text-slate-700"
+                  >
                     Отсекаемый многоугольник (x y)
                   </label>
                   <textarea
+                    id="subject-poly"
                     value={subjectPolyText}
                     onChange={(e) => setSubjectPolyText(e.target.value)}
                     rows={6}
                     spellCheck={false}
-                    className="w-full border border-zinc-800 bg-zinc-900 p-2.5 font-mono text-xs leading-relaxed text-zinc-200 outline-none focus:border-zinc-500"
+                    className="w-full rounded-md border border-slate-300 bg-slate-50 p-2.5 font-mono text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                   />
                 </div>
-                <label className="flex items-center gap-2 text-xs text-zinc-400">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
                   <input
                     type="checkbox"
                     checked={useRectClipper}
                     onChange={(e) => setUseRectClipper(e.target.checked)}
-                    className="accent-white"
                   />
-                  Прямоугольное окно из файла
+                  <span>Отсекать прямоугольным окном из файла</span>
                 </label>
-              </div>
-            )}
 
-            {needsConvexClipper && (
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                    Выпуклый отсекатель (x y)
-                  </label>
-                  <span className="font-mono text-[11px] text-zinc-400">
-                    {clipPolygonConvexValid ? 'OK' : 'Невыпуклый'}
-                  </span>
-                </div>
-                <textarea
-                  value={clipPolyText}
-                  onChange={(e) => setClipPolyText(e.target.value)}
-                  rows={5}
-                  spellCheck={false}
-                  className="w-full border border-zinc-800 bg-zinc-900 p-2.5 font-mono text-xs leading-relaxed text-zinc-200 outline-none focus:border-zinc-500"
-                />
+                {!useRectClipper && (
+                  <div>
+                    <div className="mb-1 flex items-center justify-between">
+                      <label
+                        htmlFor="clip-poly"
+                        className="text-sm font-medium text-slate-700"
+                      >
+                        Выпуклый отсекатель (x y)
+                      </label>
+                      <span
+                        className={`text-xs font-medium ${
+                          clipPolygonConvexValid ? 'text-emerald-700' : 'text-red-600'
+                        }`}
+                      >
+                        {clipPolygonConvexValid ? 'Выпуклый' : 'Невыпуклый'}
+                      </span>
+                    </div>
+                    <textarea
+                      id="clip-poly"
+                      value={clipPolyText}
+                      onChange={(e) => setClipPolyText(e.target.value)}
+                      rows={5}
+                      spellCheck={false}
+                      className="w-full rounded-md border border-slate-300 bg-slate-50 p-2.5 font-mono text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                )}
               </div>
             )}
           </aside>
 
-          {/* Right Panel */}
+          {/* Canvas & Results */}
           <main className="space-y-4">
-            <div className="border border-zinc-800 bg-zinc-950 p-3">
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                  {!isPolygonMode ? (
-                    <>
-                      <span className="border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-200">
-                        Принято: {counts.accepted}
-                      </span>
-                      <span className="border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-200">
-                        Отсечено: {counts.clipped}
-                      </span>
-                      <span className="border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-500">
-                        Отброшено: {counts.rejected}
-                      </span>
-                    </>
-                  ) : (
-                    polygonResult && (
-                      <span className="border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-200">
-                        {STATUS_LABEL[polygonResult.status]} · Вершин:{' '}
-                        {polygonResult.clipped.length}
-                      </span>
-                    )
-                  )}
-                </div>
+            <ClippingCanvas
+              algorithm={algorithm}
+              rect={parsed.rect}
+              clipPolygon={activeClipPolygon}
+              useRectClipper={useRectClipper}
+              segmentResults={segmentResults}
+              polygonResult={polygonResult}
+              selectedSegmentId={selectedSegmentId}
+              fitTrigger={fitTrigger}
+            />
 
-                <button
-                  type="button"
-                  onClick={() => setFitTrigger((t) => t + 1)}
-                  className="border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 transition hover:border-zinc-600 hover:text-white"
-                >
-                  По размеру сцены
-                </button>
-              </div>
+            <section className="rounded-lg border border-slate-200 bg-white p-4">
+              <h2 className="mb-3 text-sm font-semibold text-slate-900">
+                {isPolygonMode ? 'Результат отсечения многоугольника' : 'Результаты отсечения'}
+              </h2>
 
-              <ClippingCanvas
-                algorithm={algorithm}
-                rect={parsed.rect}
-                clipPolygon={activeClipPolygon}
-                useRectClipper={useRectClipper}
-                segmentResults={segmentResults}
-                polygonResult={polygonResult}
-                selectedSegmentId={selectedSegmentResult?.segmentId ?? null}
-                activeStep={activeStep}
-                fitTrigger={fitTrigger}
-              />
-            </div>
-
-            {/* Results & Trace */}
-            <div className="grid gap-4 xl:grid-cols-2">
-              <div className="border border-zinc-800 bg-zinc-950 p-3">
-                <h2 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-zinc-400">
-                  {isPolygonMode ? 'Вершины результата' : 'Результаты'}
-                </h2>
-
-                {!isPolygonMode ? (
-                  <div className="max-h-60 space-y-1 overflow-y-auto pr-1">
-                    {segmentResults.map((res) => {
-                      const selected = selectedSegmentResult?.segmentId === res.segmentId
-                      return (
-                        <button
-                          key={res.segmentId}
-                          type="button"
-                          onClick={() => {
-                            setSelectedSegmentId(res.segmentId)
-                            setActiveStep(null)
-                          }}
-                          className={`flex w-full items-center justify-between gap-2 border px-2.5 py-1.5 text-left text-xs transition ${
-                            selected
-                              ? 'border-white bg-zinc-900'
-                              : 'border-zinc-800/80 bg-zinc-950 hover:border-zinc-700'
-                          }`}
-                        >
-                          <div className="font-mono">
-                            <div className="text-zinc-200">
-                              #{res.segmentId}: {fmtPt(res.original.p1)} →{' '}
-                              {fmtPt(res.original.p2)}
-                            </div>
-                            <div className="mt-0.5 text-[11px] text-zinc-500">
+              {!isPolygonMode ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500">
+                        <th className="py-2 pr-3 font-medium">№</th>
+                        <th className="py-2 pr-3 font-medium">Исходный отрезок</th>
+                        <th className="py-2 pr-3 font-medium">Видимая часть</th>
+                        <th className="py-2 font-medium">Статус</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-mono">
+                      {segmentResults.map((res) => {
+                        const selected = selectedSegmentId === res.segmentId
+                        return (
+                          <tr
+                            key={res.segmentId}
+                            onClick={() =>
+                              setSelectedSegmentId(selected ? null : res.segmentId)
+                            }
+                            className={`cursor-pointer ${
+                              selected ? 'bg-blue-50' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <td className="py-2 pr-3 text-slate-500">#{res.segmentId}</td>
+                            <td className="py-2 pr-3 text-slate-800">
+                              {fmtPt(res.original.p1)} → {fmtPt(res.original.p2)}
+                            </td>
+                            <td className="py-2 pr-3 text-slate-900">
                               {res.clipped
                                 ? `${fmtPt(res.clipped[0])} → ${fmtPt(res.clipped[1])}`
                                 : '—'}
-                            </div>
-                          </div>
-                          <span className="shrink-0 font-mono text-[11px] text-zinc-400">
-                            {STATUS_LABEL[res.status]}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="max-h-60 overflow-y-auto font-mono text-xs text-zinc-300">
-                    {polygonResult && polygonResult.clipped.length > 0 ? (
-                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                        {polygonResult.clipped.map((p, idx) => (
-                          <div
-                            key={idx}
-                            className="border border-zinc-800 bg-zinc-900 px-2 py-1"
-                          >
-                            V{idx + 1}: {fmtPt(p)}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-zinc-500">Многоугольник полностью отброшен.</p>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="border border-zinc-800 bg-zinc-950 p-3">
-                <div className="mb-2.5 flex items-center justify-between">
-                  <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-400">
-                    Трассировка{' '}
-                    {!isPolygonMode && selectedSegmentResult
-                      ? `(#${selectedSegmentResult.segmentId})`
-                      : ''}
-                  </h2>
-                  {activeStep && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveStep(null)}
-                      className="text-xs text-zinc-400 hover:text-white"
-                    >
-                      Сбросить
-                    </button>
-                  )}
+                            </td>
+                            <td className={`py-2 font-sans font-medium ${STATUS_CLASS[res.status]}`}>
+                              {STATUS_LABEL[res.status]}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-
-                <div className="max-h-60 space-y-1 overflow-y-auto pr-1">
-                  {(isPolygonMode
-                    ? polygonResult?.steps ?? []
-                    : selectedSegmentResult?.steps ?? []
-                  ).map((step, i) => {
-                    const isActive = activeStep === step
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => setActiveStep(isActive ? null : step)}
-                        className={`w-full border px-2.5 py-1.5 text-left text-xs transition ${
-                          isActive
-                            ? 'border-white bg-zinc-900'
-                            : 'border-zinc-800/80 bg-zinc-950 hover:border-zinc-700'
-                        }`}
+              ) : polygonResult && polygonResult.clipped.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-600">
+                    Статус:{' '}
+                    <span className={`font-medium ${STATUS_CLASS[polygonResult.status]}`}>
+                      {STATUS_LABEL[polygonResult.status]}
+                    </span>
+                    , вершин: {polygonResult.clipped.length}
+                  </p>
+                  <div className="flex flex-wrap gap-2 font-mono text-xs">
+                    {polygonResult.clipped.map((p, idx) => (
+                      <span
+                        key={idx}
+                        className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-slate-800"
                       >
-                        <div className="text-zinc-200">
-                          {i + 1}. {step.label}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
-                          {step.detail}
-                        </div>
-                      </button>
-                    )
-                  })}
+                        V{idx + 1}: {fmtPt(p)}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            </div>
+              ) : (
+                <p className="text-sm text-slate-500">Многоугольник полностью отброшен.</p>
+              )}
+            </section>
           </main>
         </div>
       </div>

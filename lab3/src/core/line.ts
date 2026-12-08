@@ -193,6 +193,9 @@ export function rasterBresenham(params: LineParams): RasterResult {
     steps.reverse();
     steps.forEach((step, index) => {
       step.values.i = index;
+      step.plot.forEach((p) => {
+        p.step = index;
+      });
     });
   }
 

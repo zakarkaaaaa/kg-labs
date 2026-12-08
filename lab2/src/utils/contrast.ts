@@ -107,18 +107,18 @@ export function applyHistogramEqualizationRGB(src: ImageData): ImageData {
     if (cdfB[i] > 0) { minCdfB = cdfB[i]; break; }
   }
 
-  const denomR = 1 - minCdfR || 1;
-  const denomG = 1 - minCdfG || 1;
-  const denomB = 1 - minCdfB || 1;
+  const denomR = 1 - minCdfR;
+  const denomG = 1 - minCdfG;
+  const denomB = 1 - minCdfB;
 
   const lutR = new Uint8ClampedArray(256);
   const lutG = new Uint8ClampedArray(256);
   const lutB = new Uint8ClampedArray(256);
 
   for (let i = 0; i < 256; i++) {
-    lutR[i] = Math.round(((cdfR[i] - minCdfR) / denomR) * 255);
-    lutG[i] = Math.round(((cdfG[i] - minCdfG) / denomG) * 255);
-    lutB[i] = Math.round(((cdfB[i] - minCdfB) / denomB) * 255);
+    lutR[i] = denomR > 1e-9 ? Math.round(((cdfR[i] - minCdfR) / denomR) * 255) : i;
+    lutG[i] = denomG > 1e-9 ? Math.round(((cdfG[i] - minCdfG) / denomG) * 255) : i;
+    lutB[i] = denomB > 1e-9 ? Math.round(((cdfB[i] - minCdfB) / denomB) * 255) : i;
   }
 
   for (let i = 0; i < data.length; i += 4) {
@@ -162,11 +162,14 @@ export function applyHistogramEqualizationHSV(src: ImageData): ImageData {
   for (let i = 0; i < 256; i++) {
     if (cdfV[i] > 0) { minCdfV = cdfV[i]; break; }
   }
-  const denomV = 1 - minCdfV || 1;
+  const denomV = 1 - minCdfV;
 
   const lutV = new Float32Array(256);
   for (let i = 0; i < 256; i++) {
-    lutV[i] = Math.max(0, Math.min(1, (cdfV[i] - minCdfV) / denomV));
+    lutV[i] =
+      denomV > 1e-9
+        ? Math.max(0, Math.min(1, (cdfV[i] - minCdfV) / denomV))
+        : i / 255;
   }
 
   // 3. Map new V back to RGB

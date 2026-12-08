@@ -99,6 +99,7 @@ export function clipSutherlandHodgman(
     steps.push({
       label: `Граница ${i + 1}: ${fmtPt(a)}->${fmtPt(b)}`,
       detail: `Осталось вершин: ${output.length}`,
+      highlightSegment: [a, b],
       intermediatePolygon: output.map((p) => ({ ...p })),
     })
   }

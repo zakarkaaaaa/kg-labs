@@ -1,4 +1,4 @@
-export type AlgorithmId = 'step' | 'dda' | 'bresenham' | 'circle' | 'wu';
+export type AlgorithmId = 'step' | 'dda' | 'bresenham' | 'circle';
 
 export interface Point {
   x: number;

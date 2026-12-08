@@ -1,7 +1,6 @@
 import type { AlgorithmId, LineParams } from './types.ts';
 import { rasterStepByStep, rasterDda, rasterBresenham } from './line.ts';
 import { rasterCircleBresenham } from './circle.ts';
-import { rasterWu } from './wu.ts';
 
 export interface BenchOptions {
   segments: number;
@@ -182,61 +181,6 @@ const bresenhamHot: HotFn = (x0, y0, x1, y1, outX, outY) => {
   return n;
 };
 
-/** Ядро Ву: два пикселя с альфой на каждый столбец. */
-const wuHot: HotFn = (x0, y0, x1, y1, outX, outY, outA) => {
-  const steep = Math.abs(y1 - y0) > Math.abs(x1 - x0);
-  let u0 = steep ? y0 : x0;
-  let v0 = steep ? x0 : y0;
-  let u1 = steep ? y1 : x1;
-  let v1 = steep ? x1 : y1;
-
-  if (u0 > u1) {
-    const tu = u0;
-    u0 = u1;
-    u1 = tu;
-    const tv = v0;
-    v0 = v1;
-    v1 = tv;
-  }
-
-  const du = u1 - u0;
-  const gradient = du === 0 ? 0 : (v1 - v0) / du;
-  let n = 0;
-
-  for (let i = 0; i <= du; i += 1) {
-    const u = u0 + i;
-    const exact = v0 + gradient * i;
-    const low = Math.floor(exact);
-    const frac = exact - low;
-    const lowAlpha = 1 - frac;
-
-    if (lowAlpha > 0.002) {
-      if (steep) {
-        outX[n] = low;
-        outY[n] = u;
-      } else {
-        outX[n] = u;
-        outY[n] = low;
-      }
-      outA[n] = lowAlpha;
-      n += 1;
-    }
-    if (frac > 0.002) {
-      if (steep) {
-        outX[n] = low + 1;
-        outY[n] = u;
-      } else {
-        outX[n] = u;
-        outY[n] = low + 1;
-      }
-      outA[n] = frac;
-      n += 1;
-    }
-  }
-
-  return n;
-};
-
 /** Ядро окружности: 8 отражений на шаг. */
 const circleHot = (
   cx: number,
@@ -281,25 +225,22 @@ const circleHot = (
   return n;
 };
 
-const LINE_NAMES: Record<'step' | 'dda' | 'bresenham' | 'wu', string> = {
+const LINE_NAMES: Record<'step' | 'dda' | 'bresenham', string> = {
   step: 'Пошаговый',
   dda: 'ЦДА (DDA)',
   bresenham: 'Брезенхем (отрезок)',
-  wu: 'Ву (сглаживание)',
 };
 
 const LINE_FNS = {
   step: stepHot,
   dda: ddaHot,
   bresenham: bresenhamHot,
-  wu: wuHot,
 } as const;
 
-const TRACERS: Record<'step' | 'dda' | 'bresenham' | 'wu', (p: LineParams) => { steps: unknown[] }> = {
+const TRACERS: Record<'step' | 'dda' | 'bresenham', (p: LineParams) => { steps: unknown[] }> = {
   step: rasterStepByStep,
   dda: rasterDda,
   bresenham: rasterBresenham,
-  wu: rasterWu,
 };
 
 const median = (values: number[]): number => {
@@ -320,7 +261,7 @@ export function runLineBenchmark(
   const rows: BenchRow[] = [];
   let checksum = 0;
 
-  const ids = ['step', 'dda', 'bresenham', 'wu'] as const;
+  const ids = ['step', 'dda', 'bresenham'] as const;
 
   for (const id of ids) {
     let pixels = 0;

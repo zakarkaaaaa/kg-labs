@@ -31,10 +31,5 @@ export function describeStep(id: AlgorithmId, step: TraceStep): string {
         ? `p = ${p} < 0 ⇒ p += 2·${x} + 3 = ${p + 2 * x + 3}`
         : `p = ${p} ≥ 0 ⇒ p += 2·(${x} − ${y}) + 5 = ${p + 2 * (x - y) + 5}, y −= 1`;
     }
-    case 'wu': {
-      const exact = Number(values.exact);
-      const low = Number(values.low);
-      return `${formatNumber(exact, 3)} ∈ [${low}; ${low + 1}]: α₁ = ${formatNumber(Number(values.a0), 3)}, α₂ = ${formatNumber(Number(values.a1), 3)}`;
-    }
   }
 }

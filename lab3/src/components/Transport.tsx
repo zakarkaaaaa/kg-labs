@@ -38,19 +38,19 @@ export const Transport = ({
         onClick={onToggle}
         title={playing ? 'Пауза' : 'Запустить анимацию'}
       >
-        {playing ? <PauseIcon /> : <PlayIcon />}
+        {playing ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
       </button>
 
       <div className="flex-1 min-w-0 flex flex-col gap-1">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2">
-            <span className="eyebrow">Шаг</span>
-            <span className="mono text-[12px] text-mist-100">
+            <span className="section-title">Шаг</span>
+            <span className="mono text-xs text-slate-900 font-medium">
               {revealed}
-              <span className="dim"> / {total}</span>
+              <span className="dim font-normal"> / {total}</span>
             </span>
           </div>
-          <span className="mono text-[10px] dim">{Math.round(progress)}%</span>
+          <span className="mono text-[11px] dim">{Math.round(progress)}%</span>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -68,7 +68,6 @@ export const Transport = ({
             min={0}
             max={total}
             value={revealed}
-            style={{ ['--progress' as string]: `${progress}%` }}
             onChange={(event) => onSeek(Number(event.target.value))}
             aria-label="Позиция анимации"
           />

@@ -35,10 +35,6 @@ await clickByText('Окружность');
 await sleep(500);
 await page.screenshot({ path: `${OUT}/02-explorer-circle.png` });
 
-await clickByText('Ву');
-await sleep(500);
-await page.screenshot({ path: `${OUT}/03-explorer-wu.png` });
-
 await clickByText('Брезенхем');
 await sleep(300);
 await page.evaluate(() => document.querySelector('.play-btn')?.click());

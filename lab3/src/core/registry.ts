@@ -1,7 +1,6 @@
 import type { AlgorithmId, CircleParams, LineParams, RasterResult } from './types.ts';
 import { rasterDda, rasterBresenham, rasterStepByStep } from './line.ts';
 import { rasterCircleBresenham } from './circle.ts';
-import { rasterWu } from './wu.ts';
 
 export interface AlgorithmMeta {
   id: AlgorithmId;
@@ -22,7 +21,7 @@ export const ALGORITHMS: AlgorithmMeta[] = [
     name: 'Пошаговый',
     short: 'y = y₀ + k·(x − x₀)',
     kind: 'line',
-    color: '#f472b6',
+    color: '#e11d48',
     points: '10',
     theory: [
       'Простейший подход: по ведущей оси координата меняется ровно на 1, а вторая вычисляется из уравнения прямой и округляется к ближайшему целому.',
@@ -45,7 +44,7 @@ export const ALGORITHMS: AlgorithmMeta[] = [
     name: 'ЦДА (DDA)',
     short: 'x += Δx/N, y += Δy/N',
     kind: 'line',
-    color: '#fbbf24',
+    color: '#d97706',
     points: '10',
     theory: [
       'Цифровой дифференциальный анализатор (Digital Differential Analyzer) разбивает отрезок на N = max(|Δx|, |Δy|) одинаковых шагов и накапливает вещественные приращения обеих координат.',
@@ -67,7 +66,7 @@ export const ALGORITHMS: AlgorithmMeta[] = [
     name: 'Брезенхем',
     short: 'd = 2Δy − Δx',
     kind: 'line',
-    color: '#22d3ee',
+    color: '#2563eb',
     points: '20',
     theory: [
       'Алгоритм Брезенхема выбирает между двумя соседними пикселями по знаку целочисленной решающей переменной d. Никаких делений и дробей: только сложения и сдвиги.',
@@ -91,7 +90,7 @@ export const ALGORITHMS: AlgorithmMeta[] = [
     name: 'Окружность',
     short: 'Брезенхем · p = 1 − R',
     kind: 'circle',
-    color: '#a78bfa',
+    color: '#7c3aed',
     points: '20',
     theory: [
       'Окружность растрируется по одному октанту (0 ≤ x ≤ y), остальные семь получаются отражениями: (±x, ±y) и (±y, ±x).',
@@ -109,28 +108,6 @@ export const ALGORITHMS: AlgorithmMeta[] = [
       '  x += 1',
     ],
   },
-  {
-    id: 'wu',
-    name: 'Ву',
-    short: 'сглаживание · α = 1 − frac',
-    kind: 'line',
-    color: '#60a5fa',
-    points: 'бонус',
-    theory: [
-      'Сяолинь Ву предложил вместо одного «жёсткого» пикселя закрашивать два соседних с интенсивностями, равными долям покрытия. Сумма интенсивностей в каждом столбце равна 1, поэтому линия не становится ярче или темнее.',
-      'Доля покрытия вычисляется через дробную часть точной координаты: α₁ = 1 − frac(y), α₂ = frac(y). Для крутых прямых столбцы заменяются строками (транспонирование).',
-      'Альфа-канал смешивает цвет линии с фоном: I = α·C + (1 − α)·B. Это и есть визуальное сглаживание (anti-aliasing).',
-    ],
-    formulas: ['y* = y₀ + k·(x − x₀)', 'α₁ = 1 − frac(y*),   α₂ = frac(y*)', 'I = α·C + (1 − α)·B'],
-    complexity: 'O(N), 2 пикселя и 2 смешения на шаг',
-    pseudocode: [
-      'для каждого столбца x:',
-      '  y* = y0 + k*(x - x0)',
-      '  y = floor(y*); f = y* - y',
-      '  pixel(x, y,   1 - f)',
-      '  pixel(x, y+1, f)',
-    ],
-  },
 ];
 
 export const ALGORITHM_BY_ID: Record<AlgorithmId, AlgorithmMeta> = Object.fromEntries(
@@ -145,8 +122,6 @@ export function runAlgorithm(id: AlgorithmId, params: LineParams | CircleParams)
       return rasterDda(params as LineParams);
     case 'bresenham':
       return rasterBresenham(params as LineParams);
-    case 'wu':
-      return rasterWu(params as LineParams);
     case 'circle':
       return rasterCircleBresenham(params as CircleParams);
   }

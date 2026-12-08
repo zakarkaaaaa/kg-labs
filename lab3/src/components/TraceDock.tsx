@@ -71,11 +71,11 @@ export const TraceDock = ({ meta, result, revealed, paramsLabel }: TraceDockProp
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-2 pb-1.5 pr-1">
+        <div className="ml-auto flex items-center gap-2 pr-1">
           <span className="badge" data-tone="accent">
             {meta.name}
           </span>
-          <span className="mono text-[10px] dim">{result.steps.length} шагов</span>
+          <span className="mono text-[11px] dim">{result.steps.length} шагов</span>
         </div>
       </div>
 
@@ -139,7 +139,7 @@ export const TraceDock = ({ meta, result, revealed, paramsLabel }: TraceDockProp
         {tab === 'calc' && (
           <div className="calc-layout">
             <div className="calc-pane">
-              <div className="eyebrow mb-2">Пример: {paramsLabel}</div>
+              <div className="section-title mb-2">Пример: {paramsLabel}</div>
               <div className="flex flex-col gap-1.5 mb-3">
                 {meta.formulas.map((formula) => (
                   <div className="formula" key={formula}>
@@ -147,7 +147,7 @@ export const TraceDock = ({ meta, result, revealed, paramsLabel }: TraceDockProp
                   </div>
                 ))}
               </div>
-              <div className="eyebrow mb-1.5">Пошаговые вычисления</div>
+              <div className="section-title mb-1.5">Пошаговые вычисления</div>
               <div>
                 {result.steps.slice(0, Math.max(1, Math.min(revealed, 14))).map((step, index) => (
                   <div className="calc-step" key={index}>
@@ -164,7 +164,7 @@ export const TraceDock = ({ meta, result, revealed, paramsLabel }: TraceDockProp
             </div>
 
             <div className="calc-pane">
-              <div className="eyebrow mb-2">Что происходит</div>
+              <div className="section-title mb-2">Что происходит</div>
               {meta.theory.map((paragraph) => (
                 <p className="prose-note mb-2" key={paragraph}>
                   {paragraph}
@@ -188,21 +188,23 @@ export const TraceDock = ({ meta, result, revealed, paramsLabel }: TraceDockProp
         {tab === 'code' && (
           <div className="calc-layout">
             <div className="calc-pane">
-              <div className="eyebrow mb-2">Псевдокод</div>
-              <div className="rounded-xl border border-white/10 bg-[#03060d] overflow-hidden">
+              <div className="section-title mb-2">Псевдокод</div>
+              <div className="rounded-md border border-slate-200 bg-slate-50 overflow-hidden py-1">
                 {meta.pseudocode.map((line, index) => (
-                  <div key={index} className="flex gap-3 px-3 py-1 font-mono text-[11px] leading-relaxed">
-                    <span className="w-4 text-right text-mist-500 select-none">{index + 1}</span>
-                    <span className={`whitespace-pre ${line.startsWith('  ') ? 'text-mist-300' : 'text-mist-100'}`}>{line}</span>
+                  <div key={index} className="flex gap-3 px-3 py-0.5 font-mono text-xs leading-relaxed">
+                    <span className="w-4 text-right text-slate-400 select-none">{index + 1}</span>
+                    <span className={`whitespace-pre ${line.startsWith('  ') ? 'text-slate-600' : 'text-slate-900'}`}>
+                      {line}
+                    </span>
                   </div>
                 ))}
               </div>
               <div className="prose-note mt-3">{result.legend}</div>
             </div>
             <div className="calc-pane">
-              <div className="eyebrow mb-2">Сложность</div>
+              <div className="section-title mb-2">Сложность</div>
               <p className="prose-note">{meta.complexity}</p>
-              <div className="eyebrow mt-4 mb-2">Показатели примера</div>
+              <div className="section-title mt-4 mb-2">Показатели примера</div>
               {Object.entries(result.extra).map(([key, value]) => (
                 <div className="kv" key={key}>
                   <span className="kv-key">{key}</span>

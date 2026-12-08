@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import type { AlgorithmId, CircleParams, LineParams } from '../core/types';
-import { runAlgorithm } from '../core/registry';
-import { SparkIcon } from './ui';
+import { ALGORITHM_BY_ID, runAlgorithm } from '../core/registry';
 
 const LINE: LineParams = { x0: -6, y0: -2, x1: 6, y1: 3 };
 const CIRCLE: CircleParams = { cx: 0, cy: 0, r: 6 };
@@ -60,7 +59,7 @@ const MiniRaster = ({
             y1={12}
             x2={ox + x * scale}
             y2={height - 12}
-            stroke="rgba(148,163,184,0.09)"
+            stroke="#e2e8f0"
             strokeWidth="1"
           />
         ))}
@@ -71,7 +70,7 @@ const MiniRaster = ({
             y1={oy - y * scale}
             x2={width - 12}
             y2={oy - y * scale}
-            stroke="rgba(148,163,184,0.09)"
+            stroke="#e2e8f0"
             strokeWidth="1"
           />
         ))}
@@ -82,8 +81,8 @@ const MiniRaster = ({
             cy={oy - params.cy * scale}
             r={params.r * scale}
             fill="none"
-            stroke={color}
-            strokeOpacity="0.35"
+            stroke="#334155"
+            strokeOpacity="0.45"
             strokeDasharray="3 3"
           />
         ) : (
@@ -92,8 +91,8 @@ const MiniRaster = ({
             y1={oy - params.y0 * scale}
             x2={ox + params.x1 * scale}
             y2={oy - params.y1 * scale}
-            stroke={color}
-            strokeOpacity="0.35"
+            stroke="#334155"
+            strokeOpacity="0.45"
             strokeDasharray="3 3"
           />
         )}
@@ -102,7 +101,7 @@ const MiniRaster = ({
           const key = `${pixel.x};${pixel.y}`;
           if (pixelKeys.has(key)) return null;
           pixelKeys.add(key);
-          const size = Math.max(2, scale * 0.74);
+          const size = Math.max(2, scale * 0.78);
           return (
             <rect
               key={`${key}-${index}`}
@@ -110,9 +109,9 @@ const MiniRaster = ({
               y={oy - pixel.y * scale - size / 2}
               width={size}
               height={size}
-              rx={Math.min(2, size * 0.2)}
+              rx={Math.min(2, size * 0.14)}
               fill={color}
-              fillOpacity={0.35 + pixel.alpha * 0.6}
+              fillOpacity={0.18 + pixel.alpha * 0.72}
             />
           );
         })}
@@ -130,13 +129,13 @@ const CoordinateDiagram = () => {
   const oy = height - 30;
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', maxWidth: 420 }} role="img">
-      <defs>
-        <linearGradient id="cell-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#22d3ee" stopOpacity="0.35" />
-          <stop offset="1" stopColor="#a78bfa" stopOpacity="0.2" />
-        </linearGradient>
-      </defs>
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="rounded-md border border-slate-200 bg-white"
+      style={{ width: '100%', maxWidth: 420 }}
+      role="img"
+      aria-label="Схема привязки пикселя к целочисленным координатам"
+    >
       {Array.from({ length: 13 }, (_, i) => (
         <line
           key={`gx${i}`}
@@ -144,7 +143,7 @@ const CoordinateDiagram = () => {
           y1={18}
           x2={ox + i * scale}
           y2={height - 18}
-          stroke="rgba(148,163,184,0.12)"
+          stroke="#e2e8f0"
         />
       ))}
       {Array.from({ length: 7 }, (_, i) => (
@@ -154,7 +153,7 @@ const CoordinateDiagram = () => {
           y1={oy - i * scale}
           x2={ox + 12 * scale}
           y2={oy - i * scale}
-          stroke="rgba(148,163,184,0.12)"
+          stroke="#e2e8f0"
         />
       ))}
       <rect
@@ -162,27 +161,27 @@ const CoordinateDiagram = () => {
         y={oy - 3.5 * scale}
         width={scale}
         height={scale}
-        fill="url(#cell-grad)"
-        stroke="#22d3ee"
-        strokeOpacity="0.6"
+        fill="rgba(37, 99, 235, 0.16)"
+        stroke="#2563eb"
+        strokeWidth="1.5"
       />
-      <circle cx={ox + 3 * scale} cy={oy - 3 * scale} r="3.2" fill="#e0fbff" />
+      <circle cx={ox + 3 * scale} cy={oy - 3 * scale} r="3" fill="#2563eb" />
       <text
         x={ox + 3 * scale + 9}
         y={oy - 3 * scale - 9}
-        fill="#e2e8f0"
+        fill="#0f172a"
         fontSize="11"
         fontFamily="JetBrains Mono Variable, monospace"
       >
         (3; 3)
       </text>
 
-      <line x1={ox - 10} y1={oy} x2={width - 12} y2={oy} stroke="rgba(226,232,240,0.55)" />
-      <line x1={ox} y1={height - 10} x2={ox} y2={18} stroke="rgba(226,232,240,0.55)" />
-      <text x={width - 20} y={oy - 8} fill="#94a3b8" fontSize="10">
+      <line x1={ox - 10} y1={oy} x2={width - 12} y2={oy} stroke="#64748b" strokeWidth="1.25" />
+      <line x1={ox} y1={height - 10} x2={ox} y2={18} stroke="#64748b" strokeWidth="1.25" />
+      <text x={width - 20} y={oy - 8} fill="#334155" fontSize="10" fontWeight="600">
         X
       </text>
-      <text x={ox + 8} y={26} fill="#94a3b8" fontSize="10">
+      <text x={ox + 8} y={26} fill="#334155" fontSize="10" fontWeight="600">
         Y
       </text>
       {[1, 2, 3, 4].map((tick) => (
@@ -204,7 +203,6 @@ const CoordinateDiagram = () => {
 
 const REFERENCES = [
   { label: 'J. E. Bresenham, Algorithm for computer control of a digital plotter (1965)', href: 'https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm' },
-  { label: 'X. Wu, An efficient antialiasing technique (1991)', href: 'https://en.wikipedia.org/wiki/Xiaolin_Wu%27s_line_algorithm' },
   { label: 'Интуит: алгоритмы растеризации отрезков и окружностей', href: 'https://intuit.ru/studies/courses/993/163/lecture/4495' },
   { label: 'MDN: CanvasRenderingContext2D и пиксельные операции', href: 'https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API' },
 ];
@@ -213,11 +211,11 @@ export const TheoryPage = () => (
   <main className="theory-page">
     <div className="theory-inner">
       <div>
-        <div className="eyebrow mb-1">Теория</div>
+        <div className="section-title mb-1">Теория</div>
         <h2 className="page-title">Как непрерывное становится пиксельным</h2>
         <p className="page-sub">
-          Короткий конспект: растеризация, привязка координат к сетке, четыре базовых алгоритма и
-          сглаживание Ву. Все иллюстрации построены той же реализацией, что и в визуализаторе.
+          Короткий конспект: растеризация, привязка координат к сетке и четыре базовых алгоритма.
+          Все иллюстрации построены той же реализацией, что и в визуализаторе.
         </p>
       </div>
 
@@ -233,7 +231,7 @@ export const TheoryPage = () => (
           отстоять от идеальной прямой не более чем на половину пикселя. Тогда ломаная из центров выбранных
           клеток нигде не уходит дальше 0,5 от исходной прямой.
         </p>
-        <div className="callout" style={{ ['--algo' as string]: '#22d3ee' }}>
+        <div className="callout">
           Растеризация — это не «рисование линии», а выбор подмножества дискретной сетки. Именно поэтому
           алгоритмы работают с целыми числами и решающими переменными, а не с непрерывной геометрией.
         </div>
@@ -245,7 +243,7 @@ export const TheoryPage = () => (
           В приложении пиксель с координатами <code>(x; y)</code> — это <b>клетка</b> единичного размера с
           центром в узле сетки:
         </p>
-        <div className="formula mb-3" style={{ ['--algo' as string]: '#22d3ee' }}>
+        <div className="formula mb-3">
           [x − 0,5; x + 0,5) × [y − 0,5; y + 0,5), центр = (x; y)
         </div>
         <CoordinateDiagram />
@@ -297,44 +295,22 @@ export const TheoryPage = () => (
       </section>
 
       <section className="panel theory-card">
-        <h2>4. Сравнение на одном отрезке</h2>
+        <h2>4. Сравнение алгоритмов</h2>
         <p>
-          Один и тот же отрезок A(−6; −2) → B(6; 3), построенный четырьмя способами. Пошаговый и ЦДА дают
-          одинаковый растр (одна точка на шаг), Брезенхем — тот же набор клеток при целочисленных
-          вычислениях, а Ву добавляет второй ряд полупрозрачных пикселей.
+          Один и тот же отрезок A(−6; −2) → B(6; 3), построенный тремя способами, и окружность радиуса 6.
+          Пошаговый, ЦДА и Брезенхем дают одинаковый растр (одна точка на шаг), но различаются способом
+          вычислений.
         </p>
         <div className="mini-grid">
-          <MiniRaster id="step" params={LINE} color="#f472b6" label="Пошаговый" note="13 пикселей — по одному на столбец, y округляется" />
-          <MiniRaster id="dda" params={LINE} color="#fbbf24" label="ЦДА" note="Те же клетки, но y накапливается сложением" />
-          <MiniRaster id="bresenham" params={LINE} color="#22d3ee" label="Брезенхем" note="Тот же растр без дробей: d = 2Δy − Δx" />
-          <MiniRaster id="wu" params={LINE} color="#60a5fa" label="Ву" note="Два пикселя на столбец, α = доле покрытия" />
+          <MiniRaster id="step" params={LINE} color={ALGORITHM_BY_ID.step.color} label="Пошаговый" note="13 пикселей — по одному на столбец, y округляется" />
+          <MiniRaster id="dda" params={LINE} color={ALGORITHM_BY_ID.dda.color} label="ЦДА" note="Те же клетки, но y накапливается сложением" />
+          <MiniRaster id="bresenham" params={LINE} color={ALGORITHM_BY_ID.bresenham.color} label="Брезенхем" note="Тот же растр без дробей: d = 2Δy − Δx" />
+          <MiniRaster id="circle" params={CIRCLE} color={ALGORITHM_BY_ID.circle.color} label="Окружность Брезенхема" note="R = 6, восемь отражений на шаг" />
         </div>
       </section>
 
       <section className="panel theory-card">
-        <h2>5. Сглаживание: алгоритм Ву</h2>
-        <p>
-          Жёсткий пиксель создаёт «лесенку». Ву предлагает для каждого столбца закрашивать два соседних
-          пикселя с интенсивностями <code>α₁ = 1 − frac(y*)</code> и <code>α₂ = frac(y*)</code>. Сумма
-          интенсивностей равна единице, поэтому линия не становится ярче или темнее — размывается только
-          её край.
-        </p>
-        <div className="formula mb-3" style={{ ['--algo' as string]: '#60a5fa' }}>
-          I = α·C + (1 − α)·B,   α ∈ [0; 1]
-        </div>
-        <p>
-          На канве это обычное альфа-смешение: цвет линии C смешивается с фоном B. Для крутых прямых
-          столбцы заменяются строками (транспонирование), чтобы на каждый шаг приходилось ровно два
-          пикселя.
-        </p>
-        <div className="mini-grid">
-          <MiniRaster id="circle" params={CIRCLE} color="#a78bfa" label="Окружность Брезенхема" note="R = 6, восемь отражений на шаг" />
-          <MiniRaster id="wu" params={{ x0: -6, y0: -4, x1: 5, y1: 5 }} color="#60a5fa" label="Ву на крутой прямой" note="Транспонирование: два пикселя на строку" />
-        </div>
-      </section>
-
-      <section className="panel theory-card">
-        <h2>6. Что и как измеряется</h2>
+        <h2>5. Что и как измеряется</h2>
         <p>
           В приложении есть отдельная вкладка «Бенчмарк». Замеры выполняются через{' '}
           <code>performance.now()</code>: одинаковый набор случайных отрезков (детерминированный PRNG),
@@ -349,7 +325,7 @@ export const TheoryPage = () => (
       </section>
 
       <section className="panel theory-card">
-        <h2>7. Что посмотреть в приложении</h2>
+        <h2>6. Что посмотреть в приложении</h2>
         <ul>
           <li>Переключение алгоритмов слева: один и тот же пример, разный растр и разные вычисления.</li>
           <li>Анимация шагов, таблица с решающими переменными и «Вычисления» с подстановкой чисел.</li>
@@ -357,17 +333,19 @@ export const TheoryPage = () => (
           <li>Масштаб колесом, панорама перетаскиванием, двойной клик — вписать фигуру.</li>
           <li>Призрак растра показывает, какие клетки будут закрашены, ещё до анимации.</li>
         </ul>
-        <div className="callout mt-3" style={{ ['--algo' as string]: '#a78bfa' }}>
-          <SparkIcon size={13} /> Бонус: сглаженные линии Ву включены и в визуализатор, и в бенчмарк.
-        </div>
       </section>
 
       <section className="panel theory-card">
-        <h2>8. Источники</h2>
+        <h2>7. Источники</h2>
         <ul>
           {REFERENCES.map((reference) => (
             <li key={reference.href}>
-              <a href={reference.href} target="_blank" rel="noreferrer" className="text-cyan-300/90 hover:text-cyan-200">
+              <a
+                href={reference.href}
+                target="_blank"
+                rel="noreferrer"
+                className="text-blue-600 hover:underline"
+              >
                 {reference.label}
               </a>
             </li>

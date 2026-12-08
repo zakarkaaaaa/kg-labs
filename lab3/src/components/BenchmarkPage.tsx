@@ -7,7 +7,7 @@ import {
   type BenchReport,
 } from '../core/bench';
 import { ALGORITHM_BY_ID } from '../core/registry';
-import { DownloadIcon, SparkIcon } from './ui';
+import { DownloadIcon, ResetIcon } from './ui';
 
 type BenchMode = 'raw' | 'trace';
 
@@ -73,7 +73,7 @@ export const BenchmarkPage = () => {
       <div className="bench-inner">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="eyebrow mb-1">Замеры</div>
+            <div className="section-title mb-1">Замеры</div>
             <h2 className="page-title">Временные характеристики</h2>
             <p className="page-sub">
               Реализации написаны на TypeScript и работают с типизированными массивами. Замеряется чистая
@@ -82,7 +82,7 @@ export const BenchmarkPage = () => {
             </p>
           </div>
           <button type="button" className="btn btn-primary" onClick={run} disabled={running}>
-            <SparkIcon size={14} />
+            <ResetIcon size={14} />
             {running ? 'Измеряю…' : 'Измерить заново'}
           </button>
         </div>
@@ -140,11 +140,6 @@ export const BenchmarkPage = () => {
                 type="button"
                 className="chip"
                 data-active={mode === 'raw'}
-                style={
-                  mode === 'raw'
-                    ? { borderColor: 'rgba(34,211,238,.5)', color: '#a5f3fc', background: 'rgba(34,211,238,.1)' }
-                    : undefined
-                }
                 onClick={() => setMode('raw')}
               >
                 чистая растеризация
@@ -153,11 +148,6 @@ export const BenchmarkPage = () => {
                 type="button"
                 className="chip"
                 data-active={mode === 'trace'}
-                style={
-                  mode === 'trace'
-                    ? { borderColor: 'rgba(34,211,238,.5)', color: '#a5f3fc', background: 'rgba(34,211,238,.1)' }
-                    : undefined
-                }
                 onClick={() => setMode('trace')}
               >
                 с трассировкой
@@ -195,17 +185,17 @@ export const BenchmarkPage = () => {
         <section className="panel">
           <div className="panel-head">
             <div>
-              <div className="eyebrow">Отрезки</div>
-              <div className="text-[13px] font-semibold text-mist-100 mt-0.5">
+              <div className="section-title">Отрезки</div>
+              <div className="text-[13px] font-semibold text-slate-900 mt-0.5">
                 {mode === 'raw' ? 'Растеризация в буфер' : 'Построение массива шагов'}
               </div>
             </div>
-            <div className="text-[10px] dim mono">
+            <div className="text-xs dim mono">
               {lineReport ? `${lineReport.rows[0]?.pixels.toLocaleString('ru-RU')} px` : ''}
             </div>
           </div>
 
-          <div className="px-2 pb-2">
+          <div className="px-2 pb-2 overflow-x-auto">
             <table className="bench-table">
               <thead>
                 <tr>
@@ -221,7 +211,7 @@ export const BenchmarkPage = () => {
               <tbody>
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="text-center text-mist-500 py-8">
+                    <td colSpan={7} className="text-center text-slate-500 py-8">
                       Замер выполняется…
                     </td>
                   </tr>
@@ -230,15 +220,15 @@ export const BenchmarkPage = () => {
                   const meta = ALGORITHM_BY_ID[row.id];
                   const ratio = baseline && baseline.nsPerPixel > 0 ? row.nsPerPixel / baseline.nsPerPixel : 1;
                   return (
-                    <tr key={row.id} style={{ ['--algo' as string]: meta?.color ?? '#22d3ee' }}>
+                    <tr key={row.id} style={{ ['--algo' as string]: meta?.color ?? '#2563eb' }}>
                       <td>
                         <span className="flex items-center gap-2">
                           <span className="pixel-dot" style={{ background: meta?.color }} />
-                          <span className="font-medium text-mist-200">{row.name}</span>
+                          <span className="font-sans font-medium text-slate-900">{row.name}</span>
                         </span>
                       </td>
                       <td>{formatMs(row.medianMs)}</td>
-                      <td className="text-mist-100">{row.nsPerPixel.toFixed(1)}</td>
+                      <td className="font-semibold text-slate-900">{row.nsPerPixel.toFixed(1)}</td>
                       <td>{formatInt(row.nsPerSegment)}</td>
                       <td>{row.megapixelsPerSecond.toFixed(1)}</td>
                       <td>
@@ -247,12 +237,12 @@ export const BenchmarkPage = () => {
                             className="bar-fill"
                             style={{
                               width: `${(row.megapixelsPerSecond / maxThroughput) * 100}%`,
-                              background: `linear-gradient(90deg, ${meta?.color ?? '#22d3ee'}55, ${meta?.color ?? '#22d3ee'})`,
+                              background: meta?.color ?? '#2563eb',
                             }}
                           />
                         </div>
                       </td>
-                      <td className={ratio > 1.05 ? 'text-amber-300/80' : 'text-mist-400'}>
+                      <td className={ratio > 1.05 ? 'text-amber-700' : 'text-slate-600'}>
                         {ratio.toFixed(2)}×
                       </td>
                     </tr>
@@ -263,8 +253,8 @@ export const BenchmarkPage = () => {
           </div>
 
           <div className="px-4 pb-4">
-            <div className="callout" style={{ ['--algo' as string]: '#22d3ee' }}>
-              <b className="text-mist-200">Почему Брезенхем не всегда быстрее ЦДА?</b> На современных x86/ARM
+            <div className="callout">
+              <b className="text-slate-900">Почему Брезенхем не всегда быстрее ЦДА?</b> На современных x86/ARM
               вещественная арифметика и округление выполняются за такт, а ветка <code>d ≥ 0</code> в
               Брезенхеме непредсказуема примерно в половине случаев. Предсказатель ошибается — и конвейер
               простаивает. Исторический выигрыш Брезенхема — отсутствие дробей и делений: он критичен на
@@ -276,26 +266,26 @@ export const BenchmarkPage = () => {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="panel p-4">
-            <div className="eyebrow mb-2">Окружность</div>
+            <div className="section-title mb-2">Окружность</div>
             <p className="prose-note mb-3">
               Серия из {circleCount} окружностей с радиусами 10…309 (шаг псевдослучайный, но одинаковый для
               всех прогонов). Радиусы ограничены, чтобы точки гарантированно попадали в буфер.
             </p>
             {circleReport && (
               <div className="stat-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                <div>
+                <div className="stat-card">
                   <div className="stat-value">{formatMs(circleReport.rows[0].medianMs)} мс</div>
                   <div className="stat-label">на {circleCount} окружностей</div>
                 </div>
-                <div>
+                <div className="stat-card">
                   <div className="stat-value">{circleReport.rows[0].nsPerPixel.toFixed(1)}</div>
                   <div className="stat-label">нс на пиксель</div>
                 </div>
-                <div>
+                <div className="stat-card">
                   <div className="stat-value">{formatInt(circleReport.rows[0].pixels)}</div>
                   <div className="stat-label">пикселей</div>
                 </div>
-                <div>
+                <div className="stat-card">
                   <div className="stat-value">{circleReport.rows[0].megapixelsPerSecond.toFixed(1)}</div>
                   <div className="stat-label">Мпикс/с</div>
                 </div>
@@ -304,10 +294,10 @@ export const BenchmarkPage = () => {
           </section>
 
           <section className="panel p-4">
-            <div className="eyebrow mb-2">Методика</div>
+            <div className="section-title mb-2">Методика</div>
             <ul className="prose-note m-0 pl-4 space-y-1.5">
               <li>
-                <code className="text-cyan-300/90">performance.now()</code> вокруг серии; первый прогон
+                <code className="font-mono text-slate-800">performance.now()</code> вокруг серии; первый прогон
                 играет роль прогрева, результат — медиана.
               </li>
               <li>Одинаковый набор отрезков (детерминированный PRNG, seed {DEFAULT_BENCH_OPTIONS.seed}).</li>
